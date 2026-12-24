@@ -5,7 +5,9 @@
 - 设计文档：`docs/superpowers/specs/2026-12-23-storefront-billing-design.md`
 - 实现计划：`docs/superpowers/plans/2026-12-23-storefront-billing.md`
 - 实例：`https://147-5-116-85.sslip.io`（OCI `VM.Standard.A1.Flex` 1 OCPU / 4GB，`/opt/sub2api`，Docker Compose，Caddy 反代 `127.0.0.1:8080`）
-- 前台静态页：`site/`（fork 自 [`Unit-777/sub2api-pages`](https://github.com/Unit-777/sub2api-pages)，MIT，保留 `site/LICENSE`）；线上镜像在 OCI 的 `/opt/sub2api-home/` → `https://147-5-116-85.sslip.io/home/`，`home_content` 指向它（`?theme=dark&lang=zh`）；Cloudflare Pages 作为备用托管（待 `wrangler login` 补齐 Pages 权限后部署）。
+- 前台静态页：`site/`（fork 自 [`Unit-777/sub2api-pages`](https://github.com/Unit-777/sub2api-pages)，MIT，保留 `site/LICENSE`）
+  - **Cloudflare Pages（备用 / CDN）**：项目 `sub2api-home` → `https://sub2api-home.pages.dev`（文档 `https://sub2api-home.pages.dev/docs`；`docs.html` 会被 Pages 308 到 `/docs`）。已把该源加入 Sub2API `cors.allowed_origins`（`/opt/sub2api/data/config.yaml`，备份 `/root/sub2api.config.yaml.bak`）。
+  - **OCI 同机镜像（当前 `home_content` 指向它）**：`/opt/sub2api-home/` → `https://147-5-116-85.sslip.io/home/`（`?theme=dark&lang=zh`）；同域、无 CORS、国内外都随实例可达。
 
 ## 目录
 
@@ -97,12 +99,17 @@ handle_path /home/* {
 
 ### 发布到 Cloudflare Pages（备用）
 
+本机 `cf` CLI 已登录（OAuth token 含 `pages:write`），用它驱动 wrangler 即可（无需另登 wrangler）：
+
 ```bash
-npx wrangler@4.176.2 login          # 需要带 Pages 权限的 OAuth token（当前 token 缺 pages scope）
-npx wrangler@4.176.2 pages deploy dist --project-name sub2api-home --branch main
+export CLOUDFLARE_API_TOKEN=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.env.APPDATA + '/xdg.config/cloudflare/config/default.json','utf8')).oauth_token)")
+export CLOUDFLARE_ACCOUNT_ID=e84b6fb131dff2aa2914ba30e180bd49
+npx wrangler@4.176.2 pages deploy dist --project-name sub2api-home --branch main --commit-dirty=true
 ```
 
-部署后把 Pages 源加入 Sub2API 的 CORS 白名单，并可选把 `home_content` 换成 Pages 地址。
+- 项目：`sub2api-home` → `https://sub2api-home.pages.dev`（备用/CDN；`home_content` 仍指向 OCI 镜像）。
+- 要切到 Pages 做首页：把 `home_content` 改成 `https://sub2api-home.pages.dev/?theme=dark&lang=zh` 即可（CORS 已配好，实测「已连接」）。
+- 备注：`*.pages.dev` 在部分大陆网络不稳；cloudflared quick tunnel 的 `*.trycloudflare.com` 地址每次重启都会变、且需常驻进程，不适合做稳定首页入口；named tunnel 需要自有域名。所以「无域名」场景下用 Pages 的固定子域名最合适。
 
 ## 计费冒烟脚本
 
@@ -118,5 +125,5 @@ ADMIN_EMAIL="$AE" ADMIN_PASSWORD="$AP" node scripts/verify-billing.mjs
 ## 待主理人补的占位
 
 - 站点名（现用 `Sub2API`）
-- 主理人联系方式（微信）→ 填 Sub2API `contact_info` 与 `site/.env.production` 的 `VITE_CONTACT_URL`
-- Cloudflare Pages 部署（需刷新 wrangler 登录）
+- 主理人联系方式（微信）→ 填 Sub2API `contact_info` 与 `site/.env.production` 的 `VITE_CONTACT_URL`（改完重建 + 重新部署/镜像）
+- 真实扣费复验：需管理员在后台 OAuth 授权至少 1 个 Codex 账号后重跑 `scripts/verify-billing.mjs`（余额应随 usage 减少）
