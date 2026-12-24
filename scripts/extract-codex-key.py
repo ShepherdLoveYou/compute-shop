@@ -40,7 +40,20 @@ def main() -> int:
     auth_claim = claims.get('https://api.openai.com/auth', {}) or {}
     acct_id = str(creds.get('chatgpt_account_id') or auth_claim.get('chatgpt_account_id') or '').strip()
 
-    expired = str(creds.get('expires_at') or '').strip()
+    raw_exp = str(creds.get('expires_at') or '').strip()
+    expired = ''
+    if raw_exp:
+        try:
+            if raw_exp.replace('.', '', 1).isdigit():
+                ts = float(raw_exp)
+                if ts > 1e11:
+                    ts = ts / 1000.0
+                expired = datetime.fromtimestamp(ts, tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            else:
+                datetime.fromisoformat(raw_exp.replace('Z', '+00:00'))
+                expired = raw_exp
+        except Exception:
+            expired = ''
     if not expired and claims.get('exp'):
         expired = datetime.fromtimestamp(int(claims['exp']), tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 

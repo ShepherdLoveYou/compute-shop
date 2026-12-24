@@ -12,7 +12,14 @@ ORIGIN_DOMAIN="${ORIGIN_DOMAIN:-147-5-116-85.sslip.io}"
 UPSTREAM_PORT="${UPSTREAM_PORT:-8081}"
 EPUSDT_UPSTREAM_PORT="${EPUSDT_UPSTREAM_PORT:-8000}"
 EPUSDT_FILTER_PORT="${EPUSDT_FILTER_PORT:-8001}"
+CODEX_SHIM_PORT="${CODEX_SHIM_PORT:-18082}"
+CODEX_DOCKER_GW="${CODEX_DOCKER_GW:-}"
 APPLY="${APPLY:-1}"
+
+if [[ -z "$CODEX_DOCKER_GW" ]] && command -v docker >/dev/null 2>&1; then
+  CODEX_DOCKER_GW="$(sudo docker network inspect sub2api_sub2api-network --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}' 2>/dev/null || true)"
+fi
+CODEX_DOCKER_GW="${CODEX_DOCKER_GW:-172.18.0.1}"
 
 SEC="${1:-${ORIGIN_AUTH_SECRET:-}}"
 if [[ -z "$SEC" && -n "${ORIGIN_SECRET_FILE:-}" && -f "${ORIGIN_SECRET_FILE}" ]]; then
@@ -71,6 +78,49 @@ http://127.0.0.1:${EPUSDT_FILTER_PORT} {
                 header_up X-Forwarded-Proto https
                 header_up X-Forwarded-Host pay.alphacrisis.com
             }
+        }
+    }
+}
+
+# Codex upstream SSE header normalizer (loopback + docker bridge gateway ONLY, never public NIC).
+# chatgpt.com/backend-api/codex/responses returns SSE without a Content-Type header, which breaks
+# New API rc.53 chat_completions_to_responses bridge content-type sniffing. Only /backend-api/codex/* allowed.
+http://127.0.0.1:${CODEX_SHIM_PORT} {
+    bind 127.0.0.1
+    route {
+        @codexPath path /backend-api/codex/*
+        handle @codexPath {
+            reverse_proxy https://chatgpt.com {
+                header_up Host chatgpt.com
+                header_down Content-Type "text/event-stream"
+                flush_interval -1
+                transport http {
+                    tls_server_name chatgpt.com
+                }
+            }
+        }
+        handle {
+            respond 404
+        }
+    }
+}
+
+http://${CODEX_DOCKER_GW}:${CODEX_SHIM_PORT} {
+    bind ${CODEX_DOCKER_GW}
+    route {
+        @codexPath path /backend-api/codex/*
+        handle @codexPath {
+            reverse_proxy https://chatgpt.com {
+                header_up Host chatgpt.com
+                header_down Content-Type "text/event-stream"
+                flush_interval -1
+                transport http {
+                    tls_server_name chatgpt.com
+                }
+            }
+        }
+        handle {
+            respond 404
         }
     }
 }

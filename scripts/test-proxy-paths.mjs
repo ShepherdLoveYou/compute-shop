@@ -83,8 +83,9 @@ function nodeMd5(s) {
   return createHash('md5').update(s, 'utf8').digest('hex');
 }
 function epusdtSign(params, secret = TEST_EPAY_KEY) {
+  // Verified against Epusdt v2.1.10 source & live wire: sign_type is NOT in the MD5 digest.
   const parts = Object.entries(params)
-    .filter(([k, v]) => k !== 'sign' && k !== 'signature' && v !== '' && v != null)
+    .filter(([k, v]) => k !== 'sign' && k !== 'signature' && k !== 'sign_type' && v !== '' && v != null)
     .map(([k, v]) => `${k}=${v}`)
     .sort();
   return nodeMd5(parts.join('&') + secret);
@@ -239,9 +240,8 @@ for (const cbType of ['alipay', 'usdc.ethereum', 'usdt.tron']) {
     upUrl.searchParams.get('money') === '10.0000' &&
     upUrl.searchParams.get('out_trade_no') === 'TUC-TEST-1001' &&
     upUrl.searchParams.get('type') === cbType &&
-    upSign !== p.sign &&
     upSign === goEpayExpectedSign(rawForVerify) &&
-    upSign !== epusdtSign(p) &&
+    upSign === p.sign &&
     r.calls[0].headers.get('X-Origin-Auth') === ORIGIN_SECRET &&
     upUrl.searchParams.get('sign_type') === 'MD5',
     `body=${r.body} upSignMatches=${upSign === goEpayExpectedSign(rawForVerify)}`);
@@ -275,6 +275,14 @@ customUpstreamHandler = null;
   const tampered = { ...p, money: '1000.0000' };
   const r = await runCase(apiModule.onRequest, `/api/user/epay/notify?${new URLSearchParams(tampered)}`);
   check('tampered money rejected without upstream fetch', r.body.trim() === 'fail' && r.fetchCount === 0);
+}
+{
+  // Regression guard from live Epusdt test: a digest that wrongly includes sign_type must be rejected.
+  const p = makeEpayParams();
+  const withSignType = Object.entries(p).map(([k, v]) => `${k}=${v}`).sort().join('&');
+  p.sign = nodeMd5(withSignType + TEST_EPAY_KEY);
+  const r = await runCase(apiModule.onRequest, `/api/user/epay/notify?${new URLSearchParams(p)}`);
+  check('digest wrongly including sign_type rejected (real Epusdt v2.1.10 excludes it)', r.body.trim() === 'fail' && r.fetchCount === 0);
 }
 {
   const r1 = await runCase(apiModule.onRequest, `/api/user/epay/notify?${new URLSearchParams({ ...makeEpayParams(), sign: '0'.repeat(32) })}`);

@@ -1,7 +1,7 @@
 // api-proxy/functions/[[path]].js
 // csapi2.pages.dev edge proxy: only /v1/* plus exact /api/user/epay/notify (GET/POST).
-// The notify route verifies Epusdt's native signature (includes sign_type), then re-signs
-// with go-epay rules (excludes sign_type) before forwarding to New API origin.
+// The notify route verifies Epusdt v2.1.10 native signature (sign_type excluded from digest),
+// then re-signs with go-epay rules (also excludes sign_type) before forwarding to New API origin.
 import {
   verifyEpusdtCallback,
   buildGoEpaySignedParams,
@@ -76,7 +76,7 @@ async function handleEpayNotify(context, upstreamBase) {
 
   const epayKey = context.env.EPAY_KEY || '';
   const expectedPid = context.env.EPAY_PID || DEFAULT_EPAY_PID;
-  // 1. Fail-closed if key missing; 2. Verify native Epusdt signature (with sign_type);
+  // 1. Fail-closed if key missing; 2. Verify native Epusdt signature (without sign_type in digest);
   // 3. Enforce pid and TRADE_SUCCESS before re-signing for go-epay.
   if (!epayKey || !verifyEpusdtCallback(params, epayKey)) return textResp('fail');
   if (params.pid !== String(expectedPid)) return textResp('fail');

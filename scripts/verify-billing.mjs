@@ -110,18 +110,52 @@ try {
       `status=${models.status} count=${ids.length} forbidden=${forbidden.join(',')}`);
 
     if (RUN_INFERENCE) {
-      const r1 = await req(API, 'POST', '/v1/responses', TEST_API_KEY, {
-        model: TEST_MODEL, input: 'Reply with exactly: OK', max_output_tokens: 64,
+      // Codex upstream requires stream:true and input list; parse SSE streams for both endpoints.
+      async function ssePost(pathname, body) {
+        const res = await fetch(API + pathname, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TEST_API_KEY },
+          body: JSON.stringify({ ...body, stream: true }),
+        });
+        return { status: res.status, text: await res.text() };
+      }
+      const r1 = await ssePost('/v1/responses', {
+        model: TEST_MODEL,
+        input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Reply with exactly: OK' }] }],
+        store: false,
       });
+      let r1Text = '', r1Usage = 0;
+      for (const line of r1.text.split(/\r?\n/)) {
+        if (!line.startsWith('data:')) continue;
+        const d = line.slice(5).trim();
+        if (d === '[DONE]') continue;
+        try {
+          const ev = JSON.parse(d);
+          if (ev.type === 'response.output_text.delta') r1Text += ev.delta || '';
+          if (ev.type === 'response.completed') r1Usage = ev.response?.usage?.total_tokens || 0;
+        } catch { /* ignore */ }
+      }
       check('inference POST /v1/responses returns 200 with output & usage',
-        r1.status === 200 && (r1.json?.output || r1.json?.output_text || r1.json?.usage), `status=${r1.status}`);
+        r1.status === 200 && r1Text.trim().length > 0 && r1Usage > 0, `status=${r1.status} out=${r1Text.trim().slice(0, 20)} tokens=${r1Usage}`);
 
-      const r2 = await req(API, 'POST', '/v1/chat/completions', TEST_API_KEY, {
-        model: TEST_MODEL, messages: [{ role: 'user', content: 'Reply with exactly: OK' }], max_tokens: 64,
+      const r2 = await ssePost('/v1/chat/completions', {
+        model: TEST_MODEL, messages: [{ role: 'user', content: 'Reply with exactly: OK' }],
+        stream_options: { include_usage: true },
       });
-      check('inference POST /v1/chat/completions (via Responses policy) returns 200 with choices',
-        r2.status === 200 && Array.isArray(r2.json?.choices) && r2.json.choices.length > 0,
-        `status=${r2.status} msg=${r2.json?.choices?.[0]?.message?.content || r2.text.slice(0, 80)}`);
+      let r2Text = '', r2Usage = 0;
+      for (const line of r2.text.split(/\r?\n/)) {
+        if (!line.startsWith('data:')) continue;
+        const d = line.slice(5).trim();
+        if (d === '[DONE]') continue;
+        try {
+          const ev = JSON.parse(d);
+          r2Text += ev.choices?.[0]?.delta?.content || '';
+          if (ev.usage?.total_tokens) r2Usage = ev.usage.total_tokens;
+        } catch { /* ignore */ }
+      }
+      check('inference POST /v1/chat/completions (via Responses policy) returns real tokens',
+        r2.status === 200 && r2Text.trim().length > 0 && r2Usage > 0,
+        `status=${r2.status} out=${r2Text.trim().slice(0, 20)} tokens=${r2Usage}`);
 
       const bad = await req(API, 'POST', '/v1/chat/completions', TEST_API_KEY, {
         model: 'gpt-image-1', messages: [{ role: 'user', content: 'hi' }],

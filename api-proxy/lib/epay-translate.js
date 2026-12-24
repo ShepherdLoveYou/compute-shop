@@ -65,14 +65,17 @@ export function safeEqualHex(a, b) {
 }
 
 /**
- * Epusdt rule: includes sign_type; skips sign, signature and empty/null values; sorts "k=v" strings.
+ * Epusdt v2.1.10 callback digest rule: skips sign, signature, sign_type and empty/null values;
+ * sorts "k=v" strings. Verified against Epusdt source and live wire callbacks:
+ * BuildEPayResultParams calls sign.Get(notifyData) BEFORE populating SignType (zero value ""),
+ * and MapToParams skips signature + empty values, so sign_type=MD5 is appended to the query AFTER signing.
  * @param {Record<string, unknown>} params
  * @returns {string}
  */
 export function buildEpusdtCanonical(params) {
   const parts = [];
   for (const [k, v] of Object.entries(params)) {
-    if (k === 'sign' || k === 'signature' || v === '' || v == null) continue;
+    if (k === 'sign' || k === 'signature' || k === 'sign_type' || v === '' || v == null) continue;
     parts.push(`${k}=${v}`);
   }
   parts.sort();
@@ -80,7 +83,7 @@ export function buildEpusdtCanonical(params) {
 }
 
 /**
- * Verify an Epusdt callback signature (sign_type included in digest).
+ * Verify an Epusdt v2.1.10 callback signature (sign_type excluded from MD5 digest).
  * @param {Record<string, unknown>} params
  * @param {string} secret
  * @returns {boolean}

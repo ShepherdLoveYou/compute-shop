@@ -167,7 +167,7 @@ async function main() {
     PasswordRegisterEnabled: 'true',
     PasswordLoginEnabled: 'true',
     EmailDomainRestrictionEnabled: 'false',
-    payment_setting.epay_sign_type: 'MD5',
+    'payment_setting.epay_sign_type': 'MD5',
   };
   if (args['callback-address']) options.CustomCallbackAddress = args['callback-address'];
   if (args['enable-turnstile']) options.TurnstileCheckEnabled = 'false'; // force off until final step
