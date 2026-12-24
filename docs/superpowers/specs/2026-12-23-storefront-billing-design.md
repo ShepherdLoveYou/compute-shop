@@ -48,6 +48,9 @@
 - **实例**：OCI `VM.Standard.A1.Flex` 1 OCPU / 4GB，Ubuntu 24.04 arm64，`/opt/sub2api`，Docker Compose 本地目录版，`weishaw/sub2api:latest`（实测 **0.2.32**），Caddy 2.6.2 反代 `127.0.0.1:8080`，域名 `https://147-5-116-85.sslip.io`（Let's Encrypt 正常）。
 - **当前 `.env`**：`RUN_MODE=simple`、`SIMPLE_MODE_CONFIRM=true`、`BIND_HOST=127.0.0.1`、`SERVER_PORT=8080`、`API_KEY_CREATE_MAX_ACTIVE_PER_USER=3`、`SIMPLE_MODE_KEY_RATE_LIMIT_ENABLED=true`、PG/Redis 4GB 调参；管理员 `admin-62a422@sub2api.local`（凭据在 `sub2api-oci/prod/ADMIN-CREDENTIALS.txt`）。
 - **当前 public settings**（`GET /api/v1/settings/public`）：`version=0.2.32`、`registration_enabled=false`、`payment_enabled=false`、`model_plaza_enabled=false`、`home_content=""`、`subscription_enabled=true`。
+- **实例存量数据（2026-12-23 实查）**：`users` 只有 1 个管理员（`admin-62a422@sub2api.local`）；`accounts=0`、`api_keys=0`；`groups` 有 7 个默认分组，其中 `openai-default`（id 2，platform=openai，`rate_multiplier=1.0`）。**没有存量成员/Key/上游账号需要迁移**。
+- **内置价目表**：实例 `/app/data/model_pricing.json` 已覆盖主流 GPT-5 / Codex 模型（`gpt-5.1-codex`、`gpt-5.2-codex`、`gpt-5.3-codex`、`gpt-5.4`、`gpt-5.5`、`gpt-5.5-pro` 等）→ 「只用内置官方价」成立；上线后对实际售卖的模型再核对一次即可。
+- **用户可选分组**：本地实测（0.2.32）成员 `allowed_groups=null` 时可以把自己的 Key 绑定到 `openai-default`（PUT `/api/v1/keys/:id` `{group_id:3}` 返回 200）→ 新注册用户默认可选 `openai-default`，靠「余额 0」拦截白嫖，不需要管理员逐个授权分组。
 - **Sub2API 首页机制**：设置项「设置 → 站点 → 首页内容」= `home_content`；以 `http(s)://` 开头时 `HomeView.vue` 把它当 iframe `src` 整页渲染（父站顶栏/页脚不再出现）；后端 `GetFrameSrcOrigins()` 自动把它的 origin 注入父站 CSP `frame-src`，无需手改 CSP；父站 `X-Frame-Options: DENY` 不影响 iframe 子页。清空 `home_content` 即回退默认首页。
 - **开源首页 `Unit-777/sub2api-pages`**（MIT，0★，最后更新 2026-10-21；React 19 + Vite 8 + Tailwind 4，纯静态、零后端；面向 Sub2API 0.2.17）：
   - `npm ci && npm run build` → `dist/`；可部署 Vercel / Cloudflare Pages / Netlify / Nginx。
@@ -82,22 +85,24 @@
    - 保留：`BIND_HOST=127.0.0.1`、`SERVER_PORT=8080`、`API_KEY_CREATE_MAX_ACTIVE_PER_USER=3`、`API_KEY_CREATE_MAX_PER_USER_PER_HOUR=20`、密钥、PG/Redis 调参、`TZ`。
    - 重启：`docker compose -f docker-compose.yml up -d`；日志确认不再出现 `Running in SIMPLE mode`。
 3. **后台设置**（管理员登录 `https://147-5-116-85.sslip.io`，或经 admin API；精确端点/字段由架构师核实）：
-   - `registration_enabled=true`；`email_verify_enabled=false`（无 SMTP）；`password_reset_enabled=false`（忘记密码找管理员重置）；`promo_code_enabled` 可留 true。
-   - `model_plaza_enabled=true`；`payment_enabled=false`（先手动加余额）。
+   - `registration_enabled=true`；`email_verify_enabled=false`（无 SMTP）；`password_reset_enabled=false`（忘记密码找管理员重置）；`promo_code_enabled=true`（只有管理员生成兑换码才生效，留作后续活动）。
+   - `model_plaza_enabled=true`；`payment_enabled=false`（先手动加余额）；**`subscription_enabled=false`**（本期不用订阅，避免用户端出现套餐购买入口）；`affiliate_enabled=false`。
    - 站点信息：`site_name`、`site_subtitle`、`site_logo`（可空）、`doc_url`、`contact_info`；`home_content` 待 Pages 上线后填。
 4. **分组与定价**：
-   - 新建/确认 openai 平台付费分组（如 `openai-paid` 或沿用 `openai-default`），`rate_multiplier=1.0`；把 Codex OAuth 账号绑定到该分组；确保新用户/新 Key 默认可用该分组（或管理员在用户上设置 `allowed_groups`）。
+   - 沿用 `openai-default`（platform=openai，`rate_multiplier=1.0`）；把 Codex OAuth 账号绑定到该分组；新注册用户 `allowed_groups=null` 即可自选该分组（已实测），靠余额 0 拦截白嫖。
    - 模型价格用 Sub2API 内置官方价（不自定义）；后续要调价改分组倍率即可。
 5. **管理员手动加余额**：用户管理 → 编辑用户 → 调整余额（加 $X）；余额变动有流水；精确入口/接口由架构师核实（`user_handler.go` 相关端点）。
 6. **行为预期**：新用户余额 0 → 调用被拒（余额不足）；管理员加余额后可调用，余额按 usage 扣减；预扣/结算由 Sub2API 负责。
+7. **真实扣费验收依赖**：上游 Codex OAuth 账号只能由管理员在后台用浏览器授权（当前 `accounts=0`）。因此 P0 先验到「余额 0 拦截 → 加余额 → 模型列表可用」；**「加余额后真实调用并扣减余额」需主理人先授权至少 1 个 Codex 账号**，授权后复验（作为上线后复验项，不阻塞其余 P0）。
 
 ### 5.2 营业前台（sub2api-pages → Cloudflare Pages）
 
 1. **代码**：在 `sub2api-storefront/site/` 放置 fork 的 `Unit-777/sub2api-pages`（保留 `LICENSE` 与版权声明，README 注明 fork 来源与改动）。
 2. **构建配置**（`.env.production` 或 CF Pages 环境变量）：
-   - `VITE_SITE_NAME=<站点名>`、`VITE_DOCS_URL=<文档地址>`（可指朋友上手文档 HTML 或文档站）、`VITE_CONTACT_URL=<联系方式>`、`VITE_PRICING_URL=<模型广场地址>`、`VITE_SHOW_PRICING=always`（先让价格/充值入口可见）。
+   - `VITE_SITE_NAME=<站点名>`、`VITE_DOCS_URL=https://<project>.pages.dev/docs.html`（把 `sub2api-edge/docs/product/2026-12-21-friend-guide.html` 复制为站点 `docs.html` 一起部署）、`VITE_CONTACT_URL=<联系方式>`、`VITE_PRICING_URL=<模型广场地址>`、`VITE_SHOW_PRICING=always`（先让价格/充值入口可见）。
 3. **最小文案微调**：把模板里「在线充值」相关表述改成「联系主理人转账后加余额」，或让「充值/价格」入口指向模型广场 + 联系说明；其余区块保持原样。
 4. **部署**：`npm ci && npm run build` → `npx wrangler pages deploy dist --project-name sub2api-home`（项目名可换；或 Git 集成）；产出地址形如 `https://sub2api-home.pages.dev`。需要用户 Cloudflare 登录（`wrangler login`）或 `CLOUDFLARE_API_TOKEN`。
+   - **可达性兜底（双托管）**：同一份 `dist/` 同时放到 OCI 的 Caddy 静态目录（`/opt/sub2api-home/` → `https://147-5-116-85.sslip.io/home/`）作为镜像；部署后分别实测 Pages 与同机镜像的可达性，`home_content` 用**朋友常用网络下可达的那个**（若朋友主要在中国大陆、`pages.dev` 不稳定，则直接用同机地址）。
 5. **CORS**：Sub2API `cors.allowed_origins` 加入 Pages origin（`https://<project>.pages.dev`），让 iframe 内页面可读 `/api/v1/settings/public` 进入「已连接」。
 6. **首页内容**：`home_content = https://<project>.pages.dev/?theme=dark&lang=zh`（或 auto）；保存后打开 `https://147-5-116-85.sslip.io` 应整页显示 landing。
 7. **回退**：清空 `home_content` 即恢复默认首页；Pages 项目可随时回滚部署。
@@ -144,9 +149,10 @@
 | 风险 | 缓解 |
 |---|---|
 | 模板按 0.2.17 写、实例是 0.2.32 | 部署后实测「已连接」与各链接；不兼容则最小 patch |
-| 切 standard 后行为变化（余额 0 不能用、Key 需绑分组） | 上线前备份；确认只有管理员账号；先在测试用户上验证 |
-| 无上游账号时无法端到端验证扣费 | 先做 API 级验证（余额拦截/增加）；真实扣费在用户接入 Codex 账号后复验 |
+| 切 standard 后行为变化（余额 0 不能用、Key 需绑分组） | 上线前备份；已实查实例只有管理员、0 账号 0 Key，无存量迁移；先在测试用户上验证 |
+| 无上游账号时无法端到端验证扣费 | 先做 API 级验证（余额拦截/增加/模型列表）；真实扣费在管理员授权 Codex 账号后复验 |
 | Cloudflare Pages 需用户登录/Token | 部署前请用户 `wrangler login` 或给 API Token |
+| `pages.dev` 在部分网络（尤其大陆）不稳定 → 首页 iframe 空白 | 同机 Caddy 同步挂一份镜像（`/home/`），实测后 `home_content` 选可达的那个地址 |
 | 公开注册带来陌生注册 | 初始余额 0 无法调用；必要时后台一键关闭注册改回管理员建号 |
 
 ## 10. 验收清单
@@ -155,6 +161,7 @@
 - [ ] public settings：`registration_enabled=true`、`model_plaza_enabled=true`、`payment_enabled=false`、`home_content=<Pages 地址>`、`version=0.2.32`
 - [ ] 新用户可自助注册/登录；余额 0；用其 Key 调 `/v1/models` 返回模型列表；调 `/v1/chat/completions` 因余额不足被拒
 - [ ] 管理员给该用户加 $5；余额显示 5；调用不再因余额被拒（无上游账号时 503 属预期；接入账号后验证扣费）
-- [ ] 打开 `https://147-5-116-85.sslip.io` 显示开源 landing；CSP `frame-src` 含 Pages origin；页面显示「已连接」
-- [ ] 页面「登录/注册/模型广场」链接指向实例正确页面
+- [ ] 打开 `https://147-5-116-85.sslip.io` 显示开源 landing；CSP `frame-src` 含所用首页 origin；页面显示「已连接」
+- [ ] Pages 与同机镜像（`/home/`）至少一个在朋友常用网络下可达，`home_content` 用的是可达的那个
+- [ ] 页面「登录/注册/模型广场/文档」链接指向正确页面；`docs.html` 可打开
 - [ ] 朋友文档更新并提交；管理员操作小抄完成
