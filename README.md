@@ -1,5 +1,27 @@
 # compute-shop（算力小铺）
 
+> ## 2026-12-24 现行生产架构：New API + 自建 Epusdt（已上线验收）
+>
+> 生产已从 Sub2API 迁移到 **New API `calciumion/new-api:v1.0.0-rc.53`** 与自建 **Epusdt `gmwallet/epusdt:v2.1.10`（多链多币自动收款）**。下方原 Sub2API 说明仅作历史存档，现行运维手册见私有目录 `sub2api-oci/prod/NEWAPI-OWNER-RUNBOOK.md`。
+>
+> - **页面与 API 域**：`compute-shop.pages.dev` 全量反代 New API SPA 与 API（仅屏蔽 `/setup`、`/api/setup`，`dist/` 只放 `_headers`）；`csapi2.pages.dev` 仅放行 `/v1/`、`/v1/models` 和精确 `/api/user/epay/notify`（GET/POST）。
+> - **P0 回调签名桥**（`api-proxy/functions/[[path]].js` + `api-proxy/lib/epay-translate.js`）：先按 Epusdt v2.1.10 原生规则验 MD5（实证：签名时 struct 的 `SignType` 为空，**digest 不含 `sign_type`**），校验 `pid` 与 `TRADE_SUCCESS` 后按 go-epay 规则（同样剔除 `sign_type`/空值）重签并注入 `X-Origin-Auth` 回源。HPP 重复参数、含 `&` 的值、非白名单路径一律拒绝且零回源（`scripts/test-proxy-paths.mjs` 67 例覆盖）。
+> - **源站与收款过滤**（`scripts/lock-origin.sh`）：
+>   - Caddy 443 反代 `127.0.0.1:8081`（`new-api` 容器），仅精确 `/api/status` 免密钥 200，其余无 `X-Origin-Auth` 一律 403；
+>   - `127.0.0.1:8001`（任意 Host，绑定回环）反代 Epusdt `127.0.0.1:8000`，但 `/admin`、`/install`、`/api/install` 及子路径一律 404（Cloudflare Tunnel `pay.alphacrisis.com` 指向此端口）；
+>   - `127.0.0.1:18082` 与 docker 网关 `172.18.0.1:18082` 内网 Codex shim：仅放行 `/backend-api/codex/*`，强制补 `Content-Type: text/event-stream`（修复上游 SSE 缺少该头导致 New API chat→responses 误判 JSON 500 的问题；需对 docker 网段放行 UFW 18082）。
+> - **自动化脚本**：
+>   - `scripts/configure-newapi.mjs`：root 初始化、USD/倍率/方案 A `PayMethods`/Epay/Pages 回调地址、12 个 Codex 模型白名单（渠道 `type=57`）、`chat_completions_to_responses_policy`、SMTP（`localhost:1025` AUTH PLAIN）与 Turnstile（最后一步开启）。
+>   - `scripts/setup-epusdt.mjs`：无人值守 `/api/install`、强随机后台密码、4 链（`binance`/`tron`/`ethereum`/`arbitrum`）7 币（USDT×4 + USDC×3，`min_amount=0`）与 8 钱包池配置及断言。Windows Git Bash 调用时请加 `MSYS_NO_PATHCONV=1` 防止 `/app/runtime` 被转换为 Windows 路径。
+>   - `scripts/extract-codex-key.py`：把 Sub2API `accounts.id=1` 的 `credentials` 提取为 New API Codex OAuth JSON。
+>   - `smtp-bridge/`：把 Python SMTP→Mail Worker 桥迁移进 `new-api` netns 的脚本与 systemd 单元（30s netns 自检 timer）。
+>   - `scripts/rollback-to-sub2api.sh`：一键回滚（停用 New API Codex 渠道、OAuth 凭据回写 Sub2API、Caddy 切回 `127.0.0.1:8080`、停 `new-api` 启 `sub2api`、恢复旧 SMTP 桥，绝不删除容器或数据卷）。
+> - **Codex 使用约束**：上游强制 `stream:true`（客户端须开启流式），已开启 `global.chat_completions_to_responses_policy` 支持 `/v1/chat/completions` 流式调用。本地验收与生产冒烟均真实出 token 并按 `QuotaPerUnit=500000`、`Price=1` 扣费。
+
+---
+
+## 历史存档：原 Sub2API 前台方案
+
 基于原版 [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api)（`standard` 预充值计费模式）搭建的开源 AI API 营业前台与网关方案。前端落地页与用户控制台托管在 Cloudflare Pages，推理流量经独立 API 域名反代到后端源站；源站隐藏在密钥锁之后，管理后台不暴露公网。
 
 > 本项目只包含营业网关、反代、邮件桥接与运维脚本，不包含也不修改 Sub2API 后端本体。后端请单独部署原版 `Wei-Shaw/sub2api`。

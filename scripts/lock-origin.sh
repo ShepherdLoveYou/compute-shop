@@ -65,7 +65,7 @@ ${ORIGIN_DOMAIN} {
     }
 }
 
-http://127.0.0.1:${EPUSDT_FILTER_PORT} {
+http://:${EPUSDT_FILTER_PORT} {
     bind 127.0.0.1
     route {
         @adminBlocked path /admin /admin/* /install /install/* /api/install /api/install/*
