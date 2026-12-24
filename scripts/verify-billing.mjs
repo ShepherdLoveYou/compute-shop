@@ -1,16 +1,17 @@
-// Smoke test for compute-shop (main domain) + csapi2 (API domain) + OCI Sub2API (standard billing mode).
-// Designed for production where Cloudflare Turnstile protects /auth/login and /auth/register:
-// - Always runs black-box checks (no login needed, never creates test users).
-// - Optional extended mode: pass TEST_API_KEY (a user key bound to openai-default) to verify
-//   balance gating / models access on the API domain.
+// New API black-box production smoke test for compute-shop + csapi2 + OCI origin lock.
+// Default mode performs read-only black-box checks (no user registration, no dirty writes).
+// Optional: TEST_API_KEY=sk-... (models list) and RUN_INFERENCE=1 (real /v1/responses + /v1/chat/completions).
 // Usage (Git Bash):
 //   node scripts/verify-billing.mjs
-//   TEST_API_KEY=sk-... node scripts/verify-billing.mjs
-// Optional env: MAIN_BASE, API_BASE. Never hardcode secrets in this file.
+//   TEST_API_KEY=sk-... RUN_INFERENCE=1 node scripts/verify-billing.mjs
+// Optional env: MAIN_BASE, API_BASE, ORIGIN_CHECK_URL, TEST_MODEL. Never hardcode secrets.
 
 const MAIN = (process.env.MAIN_BASE || 'https://compute-shop.pages.dev').replace(/\/$/, '');
 const API = (process.env.API_BASE || 'https://csapi2.pages.dev').replace(/\/$/, '');
+const ORIGIN_CHECK = (process.env.ORIGIN_CHECK_URL || 'https://147-5-116-85.sslip.io').replace(/\/$/, '');
 const TEST_API_KEY = process.env.TEST_API_KEY || '';
+const RUN_INFERENCE = process.env.RUN_INFERENCE === '1';
+const TEST_MODEL = process.env.TEST_MODEL || 'gpt-6.1-sol';
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -18,8 +19,8 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
 }
 
-async function req(base, method, path, token, body) {
-  const headers = {};
+async function req(base, method, path, token, body, extraHeaders = {}) {
+  const headers = { ...extraHeaders };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
   const res = await fetch(base + path, {
@@ -30,55 +31,103 @@ async function req(base, method, path, token, body) {
   });
   const text = await res.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { /* non-JSON (HTML, etc.) */ }
+  try { json = JSON.parse(text); } catch { /* non-JSON */ }
   return { status: res.status, json, text, ct: res.headers.get('content-type') || '' };
 }
 
 try {
-  // 1. Main domain serves the storefront landing page (not the upstream SPA).
+  // 1. Main domain proxies New API SPA + API
   const home = await req(MAIN, 'GET', '/');
-  check('main / serves 算力小铺 landing page', home.status === 200 && home.text.includes('算力小铺') && !home.text.includes('vendor-vue'));
+  check('main / returns 200 HTML (New API SPA)', home.status === 200 && home.ct.includes('text/html'), `status=${home.status} ct=${home.ct}`);
 
-  // 2. Friend guide docs are served at /docs and reference the API short domain.
-  const docs = await req(MAIN, 'GET', '/docs');
-  const docsHtml = docs.status === 200 ? docs.text : '';
-  check('main /docs serves friend guide with csapi2 URL', docsHtml.includes('算力小铺') && docsHtml.includes('csapi2.pages.dev'));
+  const ps = await req(MAIN, 'GET', '/api/status');
+  const s = ps.json?.data || ps.json || {};
+  check('main /api/status success & system_name=算力小铺',
+    ps.status === 200 && ps.json?.success === true && s.system_name === '算力小铺',
+    `status=${ps.status} system_name=${s.system_name}`);
+  check('status: USD display, price=1, Turnstile enabled',
+    s.quota_display_type === 'USD' && Number(s.price) === 1 && s.turnstile_check === true,
+    `display=${s.quota_display_type} price=${s.price} turnstile=${s.turnstile_check}`);
 
-  // 3. Sub2API user console is reachable via main domain proxy.
-  const loginPage = await req(MAIN, 'GET', '/login');
-  check('main /login proxies Sub2API SPA', loginPage.status === 200 && loginPage.text.includes('vendor-vue'));
+  // 2. Setup endpoints blocked on main domain
+  const s1 = await req(MAIN, 'GET', '/setup');
+  const s2 = await req(MAIN, 'POST', '/api/setup', null, { username: 'x', password: '12345678', confirmPassword: '12345678' });
+  check('main /setup and /api/setup blocked (404)', s1.status === 404 && s2.status === 404, `setup=${s1.status} api/setup=${s2.status}`);
 
-  // 4. Public settings: billing mode on, manual top-up, Turnstile & email verification on.
-  const ps = await req(MAIN, 'GET', '/api/v1/settings/public');
-  const p = ps.json?.data || {};
-  check('settings: registration & model plaza enabled', p.registration_enabled === true && p.model_plaza_enabled === true);
-  check('settings: online payment & subscription disabled (manual top-up)', p.payment_enabled === false && p.subscription_enabled === false);
-  check('settings: Turnstile anti-bot enabled', p.turnstile_enabled === true);
-  check('settings: email verification enabled (email_verify_enabled)', p.email_verify_enabled === true);
-  check('settings: password reset enabled (password_reset_enabled)', p.password_reset_enabled === true);
+  // 3. Admin option endpoint requires auth
+  const opts = await req(MAIN, 'GET', '/api/option/');
+  check('main /api/option/ unauthenticated -> 401 (or success!=true)', opts.status === 401 || opts.json?.success === false, `status=${opts.status}`);
 
-  // 5. Admin endpoints and console are NOT exposed publicly on either domain.
-  const mainAdmin = await req(MAIN, 'GET', '/api/v1/admin/settings');
-  const apiAdmin = await req(API, 'GET', '/api/v1/admin/settings');
-  check('admin API blocked on main & API domains (404)', mainAdmin.status === 404 && apiAdmin.status === 404, `main=${mainAdmin.status} api=${apiAdmin.status}`);
+  // 4. Turnstile protects login without token
+  const botLogin = await req(MAIN, 'POST', '/api/user/login', null, { username: 'nobody', password: 'wrong-password-xyz' });
+  check('login without Turnstile rejected (success!==true and Turnstile mentioned)',
+    botLogin.json?.success !== true && /turnstile/i.test(botLogin.text),
+    `status=${botLogin.status} msg=${String(botLogin.json?.message || '').slice(0, 60)}`);
 
-  // 6. API domain only proxies inference endpoints, not user auth/admin console.
-  const apiAuth = await req(API, 'POST', '/api/v1/auth/login', null, { email: 'x@y.z', password: 'x' });
-  check('API domain does not proxy /api/v1/auth/login (404)', apiAuth.status === 404);
-
-  // 7. Turnstile must reject credential-only login requests without a token.
-  const botLogin = await req(MAIN, 'POST', '/api/v1/auth/login', null, { email: 'nobody@example.com', password: 'wrong-password' });
-  check('login without Turnstile token rejected (anti-bot active)', botLogin.status === 400 && /TURNSTILE/i.test(botLogin.text));
-
-  // 8. Unauthenticated model list on API domain is rejected upstream.
+  // 5. API domain: /v1/models requires key; non-whitelist paths 404; callback fail-closed
   const noKey = await req(API, 'GET', '/v1/models');
-  check('API domain /v1/models without key -> 401', noKey.status === 401);
+  check('csapi2 /v1/models without key -> 401', noKey.status === 401, `status=${noKey.status}`);
 
-  // 9. Optional: check a real user key (0 balance should hit 403 INSUFFICIENT_BALANCE; funded key should get 200).
+  const aLogin = await req(API, 'POST', '/api/user/login', null, { username: 'x', password: 'y' });
+  const aHealth = await req(API, 'GET', '/health');
+  const aCodex = await req(API, 'GET', '/backend-api/codex/responses');
+  const aStatus = await req(API, 'GET', '/api/status');
+  check('csapi2 non-whitelist paths all 404',
+    aLogin.status === 404 && aHealth.status === 404 && aCodex.status === 404 && aStatus.status === 404,
+    `login=${aLogin.status} health=${aHealth.status} codex=${aCodex.status} status=${aStatus.status}`);
+
+  const notifyGet = await req(API, 'GET', '/api/user/epay/notify');
+  const notifyPost = await req(API, 'POST', '/api/user/epay/notify', null, undefined, { 'Content-Type': 'application/x-www-form-urlencoded' });
+  const notifySub = await req(API, 'GET', '/api/user/epay/notify/sub');
+  check('csapi2 epay notify returns plain fail when unsigned; subpath 404',
+    notifyGet.status === 200 && notifyGet.text.trim() === 'fail' &&
+    notifyPost.status === 200 && notifyPost.text.trim() === 'fail' &&
+    notifySub.status === 404,
+    `get=${notifyGet.status}:${notifyGet.text.trim()} post=${notifyPost.status} sub=${notifySub.status}`);
+
+  // 6. Origin Caddy lock checks (direct origin without X-Origin-Auth must be 403 except exact /api/status)
+  if (ORIGIN_CHECK) {
+    const oRoot = await req(ORIGIN_CHECK, 'GET', '/');
+    const oModels = await req(ORIGIN_CHECK, 'GET', '/v1/models');
+    const oWrong = await req(ORIGIN_CHECK, 'GET', '/v1/models', null, undefined, { 'X-Origin-Auth': 'wrong' });
+    const oHealth = await req(ORIGIN_CHECK, 'GET', '/api/status');
+    const oHealthSub = await req(ORIGIN_CHECK, 'GET', '/api/status/anything');
+    check('origin lock: unauthenticated / and /v1/models and wrong secret -> 403',
+      oRoot.status === 403 && oModels.status === 403 && oWrong.status === 403,
+      `/=${oRoot.status} /v1/models=${oModels.status} wrong=${oWrong.status}`);
+    check('origin lock: /api/status 200 while /api/status/anything 403',
+      oHealth.status === 200 && oHealthSub.status === 403,
+      `status=${oHealth.status} sub=${oHealthSub.status}`);
+  }
+
+  // 7. Optional real API key checks
   if (TEST_API_KEY) {
     const models = await req(API, 'GET', '/v1/models', TEST_API_KEY);
-    const okGate = models.status === 200 || (models.status === 403 && /INSUFFICIENT_BALANCE|balance/i.test(models.text));
-    check('provided TEST_API_KEY behaves per balance state (200 funded / 403 INSUFFICIENT_BALANCE)', okGate, `status=${models.status}`);
+    const ids = (models.json?.data || []).map((m) => m.id);
+    const forbidden = ids.filter((id) => id.startsWith('gpt-image-') || ['gpt-5.4', 'gpt-5.4-mini', 'gpt-5.3-codex-spark'].includes(id));
+    check('TEST_API_KEY /v1/models 200, contains expected models, no forbidden models',
+      models.status === 200 && ids.includes('gpt-6.1-sol') && forbidden.length === 0,
+      `status=${models.status} count=${ids.length} forbidden=${forbidden.join(',')}`);
+
+    if (RUN_INFERENCE) {
+      const r1 = await req(API, 'POST', '/v1/responses', TEST_API_KEY, {
+        model: TEST_MODEL, input: 'Reply with exactly: OK', max_output_tokens: 64,
+      });
+      check('inference POST /v1/responses returns 200 with output & usage',
+        r1.status === 200 && (r1.json?.output || r1.json?.output_text || r1.json?.usage), `status=${r1.status}`);
+
+      const r2 = await req(API, 'POST', '/v1/chat/completions', TEST_API_KEY, {
+        model: TEST_MODEL, messages: [{ role: 'user', content: 'Reply with exactly: OK' }], max_tokens: 64,
+      });
+      check('inference POST /v1/chat/completions (via Responses policy) returns 200 with choices',
+        r2.status === 200 && Array.isArray(r2.json?.choices) && r2.json.choices.length > 0,
+        `status=${r2.status} msg=${r2.json?.choices?.[0]?.message?.content || r2.text.slice(0, 80)}`);
+
+      const bad = await req(API, 'POST', '/v1/chat/completions', TEST_API_KEY, {
+        model: 'gpt-image-1', messages: [{ role: 'user', content: 'hi' }],
+      });
+      check('non-whitelist model gpt-image-1 rejected (4xx or error)', bad.status >= 400 || bad.json?.error !== undefined, `status=${bad.status}`);
+    }
   }
 } catch (err) {
   check('unexpected error', false, String(err?.message || err));

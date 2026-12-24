@@ -1,0 +1,10 @@
+name = "compute-shop"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Pages secrets (maintain ONLY via `wrangler pages secret put <NAME> --project-name compute-shop`):
+# - ORIGIN_URL          (secret; origin base URL)
+# - ORIGIN_AUTH_SECRET  (secret; Caddy X-Origin-Auth shared secret)
+# No [vars] block on purpose: `wrangler pages deploy` wipes normal env_vars.
+# Deploy an empty asset dir (containing ONLY `_headers`) from this `site/` directory so
+# every route is handled by `functions/[[path]].js` and never by stale static HTML.

@@ -3,7 +3,12 @@ pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Required Pages configuration (Project Settings -> Variables and Secrets):
-# - Variable: ORIGIN_URL = "https://origin.example.com" (Sub2API origin base URL, no trailing slash)
-# - Secret:   ORIGIN_AUTH_SECRET (must match the X-Origin-Auth secret on the origin Caddy)
-# Note: after changing Pages environment variables or secrets, trigger a new deployment for them to take effect.
+# NEVER put [vars] or plaintext secrets here: `wrangler pages deploy` clears normal env_vars.
+# All of these must be stored via `wrangler pages secret put <NAME> --project-name csapi2`
+# (or Cloudflare Pages secret API), followed by a fresh `wrangler pages deploy`:
+# - Secret: ORIGIN_URL          (origin base URL, e.g. https://<origin-domain>)
+# - Secret: ORIGIN_AUTH_SECRET  (must match the X-Origin-Auth secret on the origin Caddy)
+# - Secret: EPAY_KEY            (Epusdt EPAY_SECRET shared key for /api/user/epay/notify translation)
+# Optional secret (defaults to '1000' when omitted): EPAY_PID
+# Note: after changing any Pages secret, trigger a new deployment for it to take effect.
+# Deployment directory `dist/` must ONLY contain `_headers` (never index.html).

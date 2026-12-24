@@ -1,12 +1,13 @@
 @echo off
 chcp 65001 >nul
-rem Double-click this file to open the admin tunnel on Windows.
+rem Double-click this file to open New API and Epusdt admin SSH forwards on Windows.
 rem Required env vars (set before launching):
 rem   set SUB2API_SSH_HOST=ubuntu@SERVER_IP
 rem   set SUB2API_SSH_KEY=C:\path\to\your-sub2api-key.pem
-rem Optional: set ADMIN_LOCAL_PORT=18080
+rem Optional: set ADMIN_LOCAL_PORT=18080  and  set EPUSDT_LOCAL_PORT=18081
 setlocal
 if "%ADMIN_LOCAL_PORT%"=="" set "ADMIN_LOCAL_PORT=18080"
+if "%EPUSDT_LOCAL_PORT%"=="" set "EPUSDT_LOCAL_PORT=18081"
 
 if "%SUB2API_SSH_HOST%"=="" goto :missing_env
 if "%SUB2API_SSH_KEY%"=="" goto :missing_env
@@ -18,18 +19,15 @@ if not exist "%SUB2API_SSH_KEY%" (
 )
 
 echo ============================================================
-echo  管理后台地址：http://localhost:%ADMIN_LOCAL_PORT%
-echo  请在使用管理后台期间保持本窗口不关闭。关闭窗口即停止隧道。
+echo  New API 直连转发：http://localhost:%ADMIN_LOCAL_PORT%（正式请用 Access 保护域名）
+echo  Epusdt 管理后台：http://localhost:%EPUSDT_LOCAL_PORT%/admin
+echo  保持本窗口打开，关闭窗口即停止隧道。
 echo ============================================================
-ssh -i "%SUB2API_SSH_KEY%" -N -L %ADMIN_LOCAL_PORT%:127.0.0.1:8080 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes %SUB2API_SSH_HOST%
+ssh -i "%SUB2API_SSH_KEY%" -N -L %ADMIN_LOCAL_PORT%:127.0.0.1:8081 -L %EPUSDT_LOCAL_PORT%:127.0.0.1:8000 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes %SUB2API_SSH_HOST%
 pause
 exit /b 0
 
 :missing_env
 echo 错误：请先设置环境变量 SUB2API_SSH_HOST 和 SUB2API_SSH_KEY。
-echo 示例（在命令提示符中运行）：
-echo   set SUB2API_SSH_HOST=ubuntu@^<服务器IP^>
-echo   set SUB2API_SSH_KEY=C:\path\to\your-sub2api-key.pem
-echo 可选：set ADMIN_LOCAL_PORT=18080
 pause
 exit /b 1

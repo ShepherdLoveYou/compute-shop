@@ -1,24 +1,13 @@
-// Pages Function on the main domain: proxy the Sub2API user console & its user APIs
-// (everything except static landing assets and admin paths) to the OCI origin.
-// The origin enforces X-Origin-Auth; the secret is provided via Pages secret ORIGIN_AUTH_SECRET.
-// The origin base URL is configured via Pages environment variable ORIGIN_URL.
+// site/functions/[[path]].js
+// compute-shop.pages.dev main domain: full reverse proxy to New API SPA + API.
+// Only blocks /setup and /api/setup (case-insensitive, trailing slashes stripped after repeated decoding).
+const BLOCKED_EXACT = new Set(['/setup', '/api/setup']);
 
-const BLOCKED_PREFIXES = ['/api/v1/admin', '/admin', '/setup', '/home'];
-const STATIC_PAGES = new Set(['/', '/index.html', '/docs', '/docs.html', '/favicon.svg', '/manifest.webmanifest']);
-const STATIC_EXT_RE = /\.(css|mjs|js|map|svg|png|jpe?g|webp|ico|webmanifest|woff2?|ttf)$/i;
-
-// Decode percent-encoding repeatedly (handles double-encoded bypasses like %2561dmin),
-// normalize backslashes/slashes, and reject malformed or traversal-like paths.
-// Returns null when invalid so callers fail closed with 404.
 function normalizePath(rawPath) {
   let p = rawPath;
   for (let i = 0; i < 5; i++) {
     let decoded;
-    try {
-      decoded = decodeURIComponent(p);
-    } catch {
-      return null; // malformed percent-encoding (URIError)
-    }
+    try { decoded = decodeURIComponent(p); } catch { return null; }
     if (decoded === p) break;
     p = decoded;
   }
@@ -28,54 +17,46 @@ function normalizePath(rawPath) {
   return p;
 }
 
-// Extract the raw (not URL-normalized) path component so encoded dot segments
-// like %2e%2e are seen by normalizePath rather than silently collapsed by URL.
 function getRawPathname(requestUrl, fallbackPath) {
   const m = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/]*(\/[^?#]*)?/.exec(requestUrl || '');
   return m ? (m[1] || '/') : fallbackPath;
 }
 
-function isBlocked(normPath) {
-  const lower = normPath.toLowerCase();
-  if (lower.includes('..')) return true;
-  return BLOCKED_PREFIXES.some((p) => lower === p || lower.startsWith(p + '/') || lower.startsWith(p));
+function json404() {
+  return new Response(JSON.stringify({ error: { message: 'not found' } }), {
+    status: 404,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
+function copyUpstreamHeaders(upstream, isApi) {
+  const rh = new Headers();
+  for (const [k, v] of upstream.headers) {
+    const lk = k.toLowerCase();
+    if (['set-cookie', 'connection', 'keep-alive', 'transfer-encoding', 'content-encoding', 'content-length', 'x-frame-options'].includes(lk)) continue;
+    rh.append(k, v);
+  }
+  if (typeof upstream.headers.getSetCookie === 'function') {
+    for (const c of upstream.headers.getSetCookie()) rh.append('Set-Cookie', c);
+  }
+  if (isApi) rh.set('Cache-Control', 'no-store');
+  return rh;
 }
 
 export async function onRequest(context) {
   const req = context.request;
   const url = new URL(req.url);
-  const path = url.pathname;
   const upstreamBase = (context.env.ORIGIN_URL || '').replace(/\/$/, '');
-
   if (!upstreamBase) {
-    return new Response(JSON.stringify({ error: { message: 'ORIGIN_URL is not configured', type: 'configuration_error' } }), {
-      status: 503,
-      headers: { 'Content-Type': 'application/json' },
+    return new Response(JSON.stringify({ error: { message: 'ORIGIN_URL is not configured' } }), {
+      status: 503, headers: { 'Content-Type': 'application/json' },
     });
   }
 
-  const normPath = normalizePath(getRawPathname(req.url, path));
-  if (!normPath || isBlocked(normPath)) {
-    return new Response(JSON.stringify({ error: { message: 'not found', type: 'not_found' } }), {
-      status: 404,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-    });
-  }
-
-  // Static storefront routes come from Pages; console routes (/login, /keys, ...)
-  // and upstream SPA assets fall through to the origin proxy below.
-  if (req.method === 'GET' || req.method === 'HEAD') {
-    if (STATIC_PAGES.has(path)) {
-      return context.next();
-    }
-    if (path.startsWith('/assets/') || path.startsWith('/fonts/') || STATIC_EXT_RE.test(path)) {
-      const asset = await context.next();
-      const ct = asset.headers.get('content-type') || '';
-      // Pages SPA fallback answers unknown paths with index.html (200 text/html);
-      // reject that so upstream assets/routes are proxied instead.
-      if (asset.status === 200 && !ct.includes('text/html')) return asset;
-    }
-  }
+  const normPath = normalizePath(getRawPathname(req.url, url.pathname));
+  if (!normPath) return json404();
+  const lower = normPath.toLowerCase().replace(/\/+$/, '') || '/';
+  if (BLOCKED_EXACT.has(lower)) return json404();
 
   const headers = new Headers(req.headers);
   headers.delete('host');
@@ -87,7 +68,8 @@ export async function onRequest(context) {
   if (!['GET', 'HEAD'].includes(req.method)) init.body = req.body;
 
   const upstream = await fetch(upstreamBase + normPath + url.search, init);
-  const rh = new Headers(upstream.headers);
-  for (const h of ['x-frame-options', 'content-security-policy']) rh.delete(h);
-  return new Response(upstream.body, { status: upstream.status, headers: rh });
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: copyUpstreamHeaders(upstream, normPath.startsWith('/api/')),
+  });
 }

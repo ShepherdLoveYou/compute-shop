@@ -1,0 +1,7 @@
+[Unit]
+Description=Check newapi-smtp-bridge network namespace sync with new-api container
+After=docker.service newapi-smtp-bridge.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/smtp-bridge/ensure-newapi-synced.sh

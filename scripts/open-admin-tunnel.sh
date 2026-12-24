@@ -1,22 +1,17 @@
 #!/usr/bin/env bash
-# Open an SSH local port-forward so the owner can open the Sub2API admin console
-# at http://localhost:18080 (admin paths are intentionally NOT exposed publicly).
-#
-# Required environment variables:
-#   SUB2API_SSH_HOST   SSH target, e.g. ubuntu@<服务器IP> (or user@hostname)
-#   SUB2API_SSH_KEY    Path to the SSH private key file
-# Optional:
-#   ADMIN_LOCAL_PORT   Local forward port, default 18080
+# SSH local port-forwards for New API admin (direct loopback fallback) and Epusdt admin console:
+#   http://localhost:18080  -> 127.0.0.1:8081 (New API; normally accessed via https://cs-admin.alphacrisis.com)
+#   http://localhost:18081  -> 127.0.0.1:8000 (Epusdt admin UI, then open /admin)
 set -euo pipefail
 
-PORT="${ADMIN_LOCAL_PORT:-18080}"
+NEWAPI_PORT="${ADMIN_LOCAL_PORT:-18080}"
+EPUSDT_PORT="${EPUSDT_LOCAL_PORT:-18081}"
 
 if [[ -z "${SUB2API_SSH_HOST:-}" || -z "${SUB2API_SSH_KEY:-}" ]]; then
   echo "错误：请先设置环境变量 SUB2API_SSH_HOST 和 SUB2API_SSH_KEY。" >&2
   echo "示例：" >&2
   echo "  export SUB2API_SSH_HOST='ubuntu@<服务器IP>'" >&2
   echo "  export SUB2API_SSH_KEY=\"\$HOME/.ssh/your-sub2api-key.pem\"" >&2
-  echo "  # 可选：export ADMIN_LOCAL_PORT=18080" >&2
   exit 1
 fi
 
@@ -26,9 +21,12 @@ if [[ ! -f "$SUB2API_SSH_KEY" ]]; then
 fi
 
 echo "============================================================"
-echo " 管理后台地址：http://localhost:${PORT}"
-echo " 请在保持本窗口不关闭的情况下使用管理后台。按 Ctrl+C 停止隧道。"
+echo " New API 直连转发：http://localhost:${NEWAPI_PORT}（正式请用 Access 保护域名）"
+echo " Epusdt 管理后台：http://localhost:${EPUSDT_PORT}/admin"
+echo " 保持窗口打开；按 Ctrl+C 停止隧道。"
 echo "============================================================"
-exec ssh -i "$SUB2API_SSH_KEY" -N -L "${PORT}:127.0.0.1:8080" \
+exec ssh -i "$SUB2API_SSH_KEY" -N \
+  -L "${NEWAPI_PORT}:127.0.0.1:8081" \
+  -L "${EPUSDT_PORT}:127.0.0.1:8000" \
   -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes \
   "$SUB2API_SSH_HOST"
