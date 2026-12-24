@@ -46,16 +46,36 @@ ${ORIGIN_DOMAIN} {
     route {
         @health path ${HEALTH_PATH}
         handle @health {
+            map {http.request.header.CF-Connecting-IP} {origin_cf_ip} {
+                "" {remote_host}
+                default {http.request.header.CF-Connecting-IP}
+            }
+            map {http.request.header.X-Real-Client-IP} {origin_client_ip} {
+                "" {origin_cf_ip}
+                default {http.request.header.X-Real-Client-IP}
+            }
             reverse_proxy 127.0.0.1:${UPSTREAM_PORT} {
                 flush_interval -1
                 header_up X-Forwarded-Proto https
+                header_up X-Real-IP {origin_client_ip}
+                header_up X-Forwarded-For {origin_client_ip}
             }
         }
         @authorized header X-Origin-Auth ${SEC}
         handle @authorized {
+            map {http.request.header.CF-Connecting-IP} {origin_cf_ip} {
+                "" {remote_host}
+                default {http.request.header.CF-Connecting-IP}
+            }
+            map {http.request.header.X-Real-Client-IP} {origin_client_ip} {
+                "" {origin_cf_ip}
+                default {http.request.header.X-Real-Client-IP}
+            }
             reverse_proxy 127.0.0.1:${UPSTREAM_PORT} {
                 flush_interval -1
                 header_up X-Forwarded-Proto https
+                header_up X-Real-IP {origin_client_ip}
+                header_up X-Forwarded-For {origin_client_ip}
             }
         }
         respond 403 {

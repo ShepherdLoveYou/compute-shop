@@ -221,7 +221,7 @@ async function main() {
     { group: 'okpay', key: 'okpay.enabled', value: 'false', type: 'bool' },
     { group: 'xlayer', key: 'xlayer.enabled', value: 'false', type: 'bool' },
     { group: 'brand', key: 'brand.site_title', value: '算力小铺 USDT / USDC 收银台', type: 'string' },
-    { group: 'brand', key: 'brand.cashier_name', value: '算力小铺在线充值', type: 'string' },
+    { group: 'brand', key: 'brand.checkout_name', value: '算力小铺', type: 'string' },
     { group: 'brand', key: 'brand.withdrawal_reminder_enabled', value: 'true', type: 'bool' },
     { group: 'brand', key: 'brand.payment_reminder_title', value: '请务必核对网络与精确金额', type: 'string' },
     { group: 'brand', key: 'brand.payment_reminder_body', value: '请使用所选网络的对应币种转账 {amount}（含小数尾数），跨链/转错币无法自动找回。ERC20 请确认链上手续费充足。', type: 'string' },

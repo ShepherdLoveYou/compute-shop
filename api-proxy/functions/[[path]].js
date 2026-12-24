@@ -121,11 +121,18 @@ export async function onRequest(context) {
   }
 
   const headers = new Headers(req.headers);
+  const clientIp = (req.headers.get('cf-connecting-ip') || '').trim();
   headers.delete('host');
   headers.delete('cf-connecting-ip');
   headers.delete('cf-ipcountry');
   headers.delete('cf-ray');
   headers.delete('cf-visitor');
+  headers.delete('X-Real-Client-IP');
+  headers.delete('X-Forwarded-For');
+  if (clientIp) {
+    headers.set('X-Real-Client-IP', clientIp);
+    headers.set('X-Forwarded-For', clientIp);
+  }
   headers.set('X-Forwarded-Host', url.host);
   headers.set('X-Forwarded-Proto', 'https');
   headers.set('X-Origin-Auth', context.env.ORIGIN_AUTH_SECRET || '');

@@ -63,6 +63,15 @@ export async function onRequest(context) {
   headers.set('X-Origin-Auth', context.env.ORIGIN_AUTH_SECRET || '');
   headers.set('X-Forwarded-Host', url.host);
   headers.set('X-Forwarded-Proto', 'https');
+  // Real client IP: only trust Cloudflare edge-injected cf-connecting-ip (overwrites any client-spoofed value).
+  // Collapse XFF to a single clean IP so Caddy/New API login rate-limit buckets are per real visitor.
+  const clientIp = (req.headers.get('cf-connecting-ip') || '').trim();
+  headers.delete('X-Real-Client-IP');
+  headers.delete('X-Forwarded-For');
+  if (clientIp) {
+    headers.set('X-Real-Client-IP', clientIp);
+    headers.set('X-Forwarded-For', clientIp);
+  }
 
   const init = { method: req.method, headers, redirect: 'manual' };
   if (!['GET', 'HEAD'].includes(req.method)) init.body = req.body;

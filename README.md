@@ -8,6 +8,7 @@
 > - **P0 回调签名桥**（`api-proxy/functions/[[path]].js` + `api-proxy/lib/epay-translate.js`）：先按 Epusdt v2.1.10 原生规则验 MD5（实证：签名时 struct 的 `SignType` 为空，**digest 不含 `sign_type`**），校验 `pid` 与 `TRADE_SUCCESS` 后按 go-epay 规则（同样剔除 `sign_type`/空值）重签并注入 `X-Origin-Auth` 回源。HPP 重复参数、含 `&` 的值、非白名单路径一律拒绝且零回源（`scripts/test-proxy-paths.mjs` 67 例覆盖）。
 > - **源站与收款过滤**（`scripts/lock-origin.sh`）：
 >   - Caddy 443 反代 `127.0.0.1:8081`（`new-api` 容器），仅精确 `/api/status` 免密钥 200，其余无 `X-Origin-Auth` 一律 403；
+>   - 真实客户端 IP：两个 Function 只取 CF 边缘 `cf-connecting-ip` 覆盖 `X-Real-Client-IP` 并收敛 `X-Forwarded-For` 为单值；Caddy 用 `map`（`X-Real-Client-IP` → `CF-Connecting-IP` → `{remote_host}`）覆盖 `X-Forwarded-For`/`X-Real-IP` 防伪造与防共享 CF 边缘 IP 登录限流，配合 `new-api` `TRUSTED_PROXIES` 生效；
 >   - `127.0.0.1:8001`（任意 Host，绑定回环）反代 Epusdt `127.0.0.1:8000`，但 `/admin`、`/install`、`/api/install` 及子路径一律 404（Cloudflare Tunnel `pay.alphacrisis.com` 指向此端口）；
 >   - `127.0.0.1:18082` 与 docker 网关 `172.18.0.1:18082` 内网 Codex shim：仅放行 `/backend-api/codex/*`，强制补 `Content-Type: text/event-stream`（修复上游 SSE 缺少该头导致 New API chat→responses 误判 JSON 500 的问题；需对 docker 网段放行 UFW 18082）。
 > - **自动化脚本**：

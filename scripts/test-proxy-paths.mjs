@@ -207,6 +207,32 @@ for (const p of ['/v1/models', '/v1/chat/completions', '/v1/responses', '/v1/res
   check('csapi2 rejects >25MB body with 413 and zero upstream', r.status === 413 && r.fetchCount === 0);
 }
 
+// 4b. Trusted client IP headers: overwrite spoofed X-Real-Client-IP / XFF with CF edge cf-connecting-ip
+{
+  const spoof = {
+    headers: {
+      'X-Real-Client-IP': '6.6.6.6', 'X-Forwarded-For': '1.2.3.4, 5.5.5.5', 'CF-Connecting-IP': '203.0.113.50',
+    },
+  };
+  const m1 = await runCase(mainModule.onRequest, '/api/user/login', 'POST', spoof);
+  const mh = m1.calls[0]?.headers;
+  check('main sets clean X-Real-Client-IP & single XFF from cf-connecting-ip (spoof rejected)',
+    m1.status === 200 && mh?.get?.('X-Real-Client-IP') === '203.0.113.50' && mh?.get?.('X-Forwarded-For') === '203.0.113.50');
+
+  const a1 = await runCase(apiModule.onRequest, '/v1/chat/completions', 'POST', spoof);
+  const ah = a1.calls[0]?.headers;
+  check('csapi2 sets clean X-Real-Client-IP & single XFF from cf-connecting-ip (spoof rejected, cf header stripped)',
+    a1.status === 200 && ah?.get?.('X-Real-Client-IP') === '203.0.113.50' && ah?.get?.('X-Forwarded-For') === '203.0.113.50' &&
+    ah?.get?.('cf-connecting-ip') === null);
+
+  const noCf = { headers: { 'X-Real-Client-IP': '6.6.6.6', 'X-Forwarded-For': '1.2.3.4' } };
+  const m2 = await runCase(mainModule.onRequest, '/api/user/login', 'POST', noCf);
+  const a2 = await runCase(apiModule.onRequest, '/v1/models', 'GET', noCf);
+  check('missing cf-connecting-ip drops client-supplied X-Real-Client-IP and XFF on both Functions',
+    m2.calls[0]?.headers.get('X-Real-Client-IP') === null && m2.calls[0]?.headers.get('X-Forwarded-For') === null &&
+    a2.calls[0]?.headers.get('X-Real-Client-IP') === null && a2.calls[0]?.headers.get('X-Forwarded-For') === null);
+}
+
 // 5. Epay callback translation tests
 function makeEpayParams(extra = {}) {
   return {
