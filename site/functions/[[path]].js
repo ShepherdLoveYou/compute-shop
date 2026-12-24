@@ -7,9 +7,38 @@ const BLOCKED_PREFIXES = ['/api/v1/admin', '/admin', '/setup', '/home'];
 const STATIC_PAGES = new Set(['/', '/index.html', '/docs', '/docs.html', '/favicon.svg', '/manifest.webmanifest']);
 const STATIC_EXT_RE = /\.(css|mjs|js|map|svg|png|jpe?g|webp|ico|webmanifest|woff2?|ttf)$/i;
 
-function isBlocked(path) {
-  if (path.includes('..')) return true;
-  return BLOCKED_PREFIXES.some((p) => path === p || path.startsWith(p + '/') || path.startsWith(p));
+// Decode percent-encoding repeatedly (handles double-encoded bypasses like %2561dmin),
+// normalize backslashes/slashes, and reject malformed or traversal-like paths.
+// Returns null when invalid so callers fail closed with 404.
+function normalizePath(rawPath) {
+  let p = rawPath;
+  for (let i = 0; i < 5; i++) {
+    let decoded;
+    try {
+      decoded = decodeURIComponent(p);
+    } catch {
+      return null; // malformed percent-encoding (URIError)
+    }
+    if (decoded === p) break;
+    p = decoded;
+  }
+  if (/%00/i.test(p) || /[\x00-\x1f\x7f]/.test(p)) return null;
+  p = p.replace(/\\/g, '/').replace(/\/+/g, '/');
+  if (!p.startsWith('/') || p.includes('..') || /%2e/i.test(p)) return null;
+  return p;
+}
+
+// Extract the raw (not URL-normalized) path component so encoded dot segments
+// like %2e%2e are seen by normalizePath rather than silently collapsed by URL.
+function getRawPathname(requestUrl, fallbackPath) {
+  const m = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/]*(\/[^?#]*)?/.exec(requestUrl || '');
+  return m ? (m[1] || '/') : fallbackPath;
+}
+
+function isBlocked(normPath) {
+  const lower = normPath.toLowerCase();
+  if (lower.includes('..')) return true;
+  return BLOCKED_PREFIXES.some((p) => lower === p || lower.startsWith(p + '/') || lower.startsWith(p));
 }
 
 export async function onRequest(context) {
@@ -25,7 +54,8 @@ export async function onRequest(context) {
     });
   }
 
-  if (isBlocked(path)) {
+  const normPath = normalizePath(getRawPathname(req.url, path));
+  if (!normPath || isBlocked(normPath)) {
     return new Response(JSON.stringify({ error: { message: 'not found', type: 'not_found' } }), {
       status: 404,
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
@@ -56,7 +86,7 @@ export async function onRequest(context) {
   const init = { method: req.method, headers, redirect: 'manual' };
   if (!['GET', 'HEAD'].includes(req.method)) init.body = req.body;
 
-  const upstream = await fetch(upstreamBase + path + url.search, init);
+  const upstream = await fetch(upstreamBase + normPath + url.search, init);
   const rh = new Headers(upstream.headers);
   for (const h of ['x-frame-options', 'content-security-policy']) rh.delete(h);
   return new Response(upstream.body, { status: upstream.status, headers: rh });

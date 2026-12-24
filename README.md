@@ -125,10 +125,11 @@ npx wrangler@4 pages secret put ORIGIN_AUTH_SECRET --project-name <main-project>
 
 ### 3. 部署 API 域 Pages（`api-proxy/`）
 
-API 域独立成一个 Pages 项目（如 `<api-project>`），只需要纯 Functions（`api-proxy/dist` 可以只是空目录或放置 `index.html`）：
+API 域独立成一个 Pages 项目（如 `<api-project>`），只需要纯 Functions。`dist/` 里不要放 `index.html` 占位页（否则根路径等非 API 请求会命中静态回退返回 HTML），只放一个 `_headers` 让目录非空并加上 `nosniff`，所有请求统一进入 Function 由白名单判定（非白名单一律 404 JSON）：
 
 ```bash
 mkdir -p api-proxy/dist
+printf '/*\n  X-Content-Type-Options: nosniff\n' > api-proxy/dist/_headers
 cd api-proxy
 # wrangler.toml 已含 pages_build_output_dir = "./dist" 与 compatibility_flags = ["nodejs_compat"]
 npx wrangler@4 pages secret put ORIGIN_URL --project-name <api-project>
@@ -226,11 +227,42 @@ turnstile_enabled=true
 
 同时建议在后台开启 `registration_enabled=true`、`model_plaza_enabled=true`，关闭 `payment_enabled` / `subscription_enabled`（纯手动充值场景），并配置好 Turnstile Site Key / Secret Key。
 
-## 运维脚本用法
+## 运维与管理后台入口
 
-### 1. 一键打开管理后台 SSH 隧道
+### 1. 管理后台入口（双层保护：Cloudflare Access + Sub2API 网站登录）
 
-管理后台不对公网开放，需先通过环境变量指定 SSH 登录信息（支持 `.env` 以外的 shell rc / 系统环境变量配置方式，切勿把私钥或 `.env` 提交进 Git）：
+后台既可以通过 SSH 本地隧道私密访问（见下方备用方式），也可以用推荐的**浏览器直达双层门禁**方案：使用者先过 **Cloudflare Access**（例如只允许主理人邮箱通过一次性验证码 OTP 登录），再输入 **Sub2API 网站管理员账号密码**登录；`cs-admin.<你的域名>` 之外，公开主域和 API 域依然屏蔽所有 admin 路径（404）。
+
+推荐的独立隧道 + Access 搭建方式（需要你在 Cloudflare 已有一个托管域名 zone，例如 `example.com`）：
+
+1. **建隧道**：Cloudflare Zero Trust → Networks → Tunnels → Create a tunnel（选 `cloudflared`、远程管理模式），或 API 创建 `POST /accounts/<acc>/cfd_tunnel`（`config_src: cloudflare`）。
+2. **建 Access 应用与策略**：Zero Trust → Access → Applications → Add → Self-hosted，域名填 `admin.example.com`（假设你用它做后台入口），创建 Allow 策略（Include → Emails → 填你自己的邮箱，如 `you@example.com`），登录方式选 One-time PIN。记下应用的 **AUD tag**。
+3. **配隧道 ingress（开启源站侧 Access JWT 校验）**：隧道 Settings / Configuration 或 API 设置 `config.ingress`：
+   ```json
+   {
+     "config": {
+       "ingress": [
+         {
+           "hostname": "admin.example.com",
+           "service": "http://127.0.0.1:8080",
+           "originRequest": {
+             "access": { "audTag": ["<你的Access应用AUD>"], "required": true, "teamName": "<你的团队名>" }
+           }
+         },
+         { "service": "http_status:404" }
+       ]
+     }
+   }
+   ```
+   `teamName` 是你的 Zero Trust 团队域前缀（如 `https://<teamName>.cloudflareaccess.com` 中的部分）。`http://127.0.0.1:8080` 直连容器回环，不经过公网 Caddy。
+4. **DNS 与启动隧道**：添加 proxied `CNAME admin.example.com → <tunnel-id>.cfargotunnel.com`；在服务器安装官方 `cloudflared` 包，用环境变量 `TUNNEL_TOKEN`（通过 `600` 权限的 systemd `EnvironmentFile` 注入）运行 `cloudflared --no-autoupdate tunnel run`。
+5. **Turnstile 白名单同步**：因为 Sub2API 登录页带 Turnstile，务必在 Cloudflare Turnstile 组件的 Domains 里同时加入 `admin.example.com`（和 `compute-shop.pages.dev`、`localhost`），否则过了 Access 后登录表单的人机验证会报域名不匹配。
+
+> 这样公网上任何未通过 Access 的请求只会收到 `302` 跳转到 Cloudflare 登录页；隧道内也强制校验 Access JWT（`originRequest.access.required=true`），即使绕过边缘直连隧道配置也无法穿透。
+
+### 2. 备用：一键打开管理后台 SSH 隧道
+
+管理后台也可以在完全不开放任何公网入口的情况下，通过 SSH 本地隧道私密访问（需通过环境变量指定 SSH 登录信息，切勿把私钥或 `.env` 提交进 Git）：
 
 ```bash
 # macOS / Linux / Git Bash
@@ -244,7 +276,7 @@ Windows 可在命令提示符先 `set SUB2API_SSH_HOST=...` 和 `set SUB2API_SSH
 
 隧道建立后保持窗口不关闭，浏览器打开 `http://localhost:18080` 进入 Sub2API 后台。
 
-### 2. 线上黑盒冒烟测试（`scripts/verify-billing.mjs`）
+### 3. 线上黑盒冒烟测试（`scripts/verify-billing.mjs`）
 
 只发公开 GET 与被 Turnstile 拦截的 POST，不登录、不注册测试用户、不写脏数据：
 
@@ -258,9 +290,11 @@ node scripts/verify-billing.mjs
 TEST_API_KEY=sk-... MAIN_BASE=... API_BASE=... node scripts/verify-billing.mjs
 ```
 
-默认输出 `SUMMARY: 12/12 passed`（传入 `TEST_API_KEY` 时为 `13/13`）。检查项涵盖：落地页、用户文档 `/docs`、Sub2API 控制台反代、公开设置（注册/模型广场开启、在线支付关闭、Turnstile 开启、`email_verify_enabled=true`、`password_reset_enabled=true`）、两个域名屏蔽 admin API、API 域不放行登录接口、无 Turnstile token 登录被拒、API 域无 Key 返回 401。
+默认输出 `SUMMARY: 12/12 passed`（传入 `TEST_API_KEY` 时为 `13/13`）。
 
-### 3. 源站加锁（`scripts/lock-origin.sh`）
+另有本地单元回归脚本 `node scripts/test-proxy-paths.mjs`（38 项断言，无需联网、不碰生产），专门验证两个 Pages Function 的百分号编码/双重编码/大小写/反斜杠/路径穿越封禁不会被绕过（如 `%61dmin`、`%2561dmin`、`%2e%2e` 一律在边缘返回 404 且不打上游），正常路径转发给上游时也只使用规范化后的路径。检查项涵盖：落地页、用户文档 `/docs`、Sub2API 控制台反代、公开设置（注册/模型广场开启、在线支付关闭、Turnstile 开启、`email_verify_enabled=true`、`password_reset_enabled=true`）、两个域名屏蔽 admin API、API 域不放行登录接口、无 Turnstile token 登录被拒、API 域无 Key 返回 401。
+
+### 4. 源站加锁（`scripts/lock-origin.sh`）
 
 ```bash
 sudo ORIGIN_DOMAIN=origin.example.com \
