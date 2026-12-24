@@ -112,10 +112,11 @@ const mainBlockedCases = [
   ['//setup', 'double leading slash'],
   ['/%73etup', 'encoded s in setup'],
   ['/%2573etup', 'double-encoded setup'],
-  ['/api/setup', 'literal /api/setup'],
   ['/%61pi/setup', 'encoded a in /api/setup'],
   ['/API/SETUP', 'uppercase /API/SETUP'],
   ['/Api/Setup/', 'mixed-case with slash'],
+  ['/api%5csetup', 'encoded backslash setup (GET)'],
+  ['/%2573etup', 'double-encoded setup'],
   ['/api%5csetup', 'encoded backslash setup'],
   ['/v1/%2e%2e/setup', 'dot traversal to /setup'],
   ['/v1/%2e%2e%2fapi%2fsetup', 'encoded slash traversal'],
@@ -128,6 +129,27 @@ for (const [p, label] of mainBlockedCases) {
   check(`main 404 & zero upstream: ${p} (${label})`,
     r.threw === null && r.status === 404 && r.fetchCount === 0,
     `status=${r.status} fetchCalls=${r.fetchCount}`);
+}
+{
+  // GET canonical /api/setup must return setup-completed 200 with zero upstream calls (prevents SPA infinite 404 polling)
+  const r = await runCase(mainModule.onRequest, '/api/setup', 'GET');
+  const j = JSON.parse(r.body || '{}');
+  check('main GET /api/setup returns 200 status:true without upstream',
+    r.status === 200 && r.fetchCount === 0 && j.success === true && j.data?.status === true, `status=${r.status}`);
+  // POST /api/setup must STILL be blocked 404 with zero upstream calls
+  const rp = await runCase(mainModule.onRequest, '/api/setup', 'POST', { body: '{"username":"evil"}' });
+  check('main POST /api/setup remains blocked 404', rp.status === 404 && rp.fetchCount === 0, `status=${rp.status}`);
+  // 429 with empty body must be converted to friendly JSON with message + error.message + Retry-After preserved
+  customUpstreamHandler = async () => new Response('', {
+    status: 429,
+    headers: { 'retry-after': '871', 'content-type': 'application/json' },
+  });
+  const r429 = await runCase(mainModule.onRequest, '/api/user/login', 'POST', { body: '{}' });
+  customUpstreamHandler = null;
+  const j429 = JSON.parse(r429.body || '{}');
+  check('main empty 429 enriched with Chinese message and retry-after',
+    r429.status === 429 && j429.success === false && j429.message.includes('分钟') && j429.error?.message === j429.message && r429.headers.get('retry-after') === '871',
+    `status=${r429.status} body=${r429.body}`);
 }
 
 // 2. Main domain allowed: full proxy to New API with X-Origin-Auth, Cookie, Origin preserved

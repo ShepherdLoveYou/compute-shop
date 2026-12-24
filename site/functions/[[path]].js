@@ -1,6 +1,7 @@
 // site/functions/[[path]].js
 // compute-shop.pages.dev main domain: full reverse proxy to New API SPA + API.
-// Only blocks /setup and /api/setup (case-insensitive, trailing slashes stripped after repeated decoding).
+// Blocks /setup page and non-GET /api/setup (and encoded variants).
+// GET /api/setup returns setup-completed status so the frontend init-check hook never retries 404 in a loop.
 const BLOCKED_EXACT = new Set(['/setup', '/api/setup']);
 
 function normalizePath(rawPath) {
@@ -43,6 +44,44 @@ function copyUpstreamHeaders(upstream, isApi) {
   return rh;
 }
 
+async function normalizeUpstreamResponse(upstream, isApi) {
+  // New API's rate-limit middleware aborts with HTTP 429 and an EMPTY body.
+  // The SPA error interceptor only toasts when message/error.message exists; without it the button silently does nothing.
+  if (upstream.status !== 429) {
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: copyUpstreamHeaders(upstream, isApi),
+    });
+  }
+  const rh = copyUpstreamHeaders(upstream, isApi);
+  rh.set('Cache-Control', 'no-store');
+  rh.set('Content-Type', 'application/json; charset=utf-8');
+
+  let raw = '';
+  try { raw = await upstream.text(); } catch {}
+  const retryAfter = Number.parseInt(rh.get('retry-after') || '', 10);
+  let msg = '操作太频繁，请稍后再试';
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    msg = retryAfter >= 90
+      ? `操作太频繁，请约 ${Math.ceil(retryAfter / 60)} 分钟后再试`
+      : `操作太频繁，请 ${Math.max(1, retryAfter)} 秒后再试`;
+  }
+
+  let payload = null;
+  if (raw.trim()) {
+    try { payload = JSON.parse(raw); } catch {}
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) payload = {};
+  const existingMsg = payload.message || payload.error?.message || msg;
+  payload.success = false;
+  payload.message = existingMsg;
+  if (!payload.message_key) payload.message_key = existingMsg;
+  payload.error = (payload.error && typeof payload.error === 'object') ? payload.error : {};
+  if (!payload.error.message) payload.error.message = existingMsg;
+
+  return new Response(JSON.stringify(payload), { status: 429, headers: rh });
+}
+
 export async function onRequest(context) {
   const req = context.request;
   const url = new URL(req.url);
@@ -56,6 +95,15 @@ export async function onRequest(context) {
   const normPath = normalizePath(getRawPathname(req.url, url.pathname));
   if (!normPath) return json404();
   const lower = normPath.toLowerCase().replace(/\/+$/, '') || '/';
+  if (lower === '/api/setup' && (req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/api/setup') {
+    return new Response(JSON.stringify({
+      data: { status: true, root_init: false, database_type: '' },
+      success: true,
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
   if (BLOCKED_EXACT.has(lower)) return json404();
 
   const headers = new Headers(req.headers);
@@ -77,8 +125,5 @@ export async function onRequest(context) {
   if (!['GET', 'HEAD'].includes(req.method)) init.body = req.body;
 
   const upstream = await fetch(upstreamBase + normPath + url.search, init);
-  return new Response(upstream.body, {
-    status: upstream.status,
-    headers: copyUpstreamHeaders(upstream, normPath.startsWith('/api/')),
-  });
+  return normalizeUpstreamResponse(upstream, normPath.startsWith('/api/'));
 }

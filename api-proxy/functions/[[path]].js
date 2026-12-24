@@ -155,5 +155,19 @@ export async function onRequest(context) {
     rh.append(k, v);
   }
   rh.set('Cache-Control', 'no-store');
+  if (upstream.status === 429) {
+    // New API rate limiter returns empty 429 body; emit OpenAI-compatible error JSON for Codex CLI / SDKs.
+    let raw = '';
+    try { raw = await upstream.text(); } catch {}
+    let payload = null;
+    if (raw.trim()) { try { payload = JSON.parse(raw); } catch {} }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      payload = { error: { message: 'Rate limit exceeded, please retry after a moment', type: 'rate_limit_error', code: 'rate_limit_exceeded' } };
+    } else if (!payload.error?.message && !payload.message) {
+      payload = { error: { message: 'Rate limit exceeded, please retry after a moment', type: 'rate_limit_error', code: 'rate_limit_exceeded' } };
+    }
+    rh.set('Content-Type', 'application/json; charset=utf-8');
+    return new Response(JSON.stringify(payload), { status: 429, headers: rh });
+  }
   return new Response(upstream.body, { status: upstream.status, headers: rh });
 }
