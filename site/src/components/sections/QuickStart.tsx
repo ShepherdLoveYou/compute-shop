@@ -17,7 +17,9 @@ import { cn } from '../../lib/cn'
 export default function QuickStart() {
   const { t } = useI18n()
   const { base } = useInstance()
-  const snippets = useMemo(() => buildSnippets(base), [base])
+  const apiBase =
+    ((import.meta.env.VITE_API_PUBLIC_URL as string | undefined) || '').trim().replace(/\/+$/, '') || base
+  const snippets = useMemo(() => buildSnippets(apiBase), [apiBase])
   const [active, setActive] = useState(0)
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const idPrefix = useId()

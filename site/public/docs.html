@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>sub2api-edge · 朋友上手指南</title>
+<title>算力小铺 · 朋友上手指南</title>
 <style>
   :root{
     --bg:#080c12; --line:#1b2738; --line2:#243349;
@@ -134,7 +134,7 @@
 
   <header class="hero">
     <span class="eyebrow"><i></i>FRIEND GUIDE · 朋友上手指南</span>
-    <h1>sub2api-edge
+    <h1>算力小铺
       <span class="sub">注册 → 充值 → 建 Key → 接进你的工具，十分钟够了</span>
     </h1>
     <p class="lead">这份是给<b>你（朋友）</b>看的：少术语、多图、照着做就行。技术细节不用管。<b>一句话说清这是什么</b>——主理人手里有几个高配 ChatGPT 账号（$200/月、$500/月 档），他把这些账号自带的 Codex 额度汇成了一个<b>统一的 API 地址</b>；你拿一张<b>自己的钥匙</b>（API Key）接进去，就能在自己的 AI 工具里用。<b>现在是收费的小圈子服务：先充值、后使用、按量计费</b>，用多少扣多少。</p>
@@ -148,14 +148,15 @@
 
   <div class="fillbox">
     <p class="fh">主理人填写区 · 把下面两个空填好，然后把整份发给朋友</p>
-    <div class="fill-row"><span class="fill-k">访问地址</span><span class="fill-v">https://147-5-116-85.sslip.io</span></div>
-    <div class="fill-row"><span class="fill-k">站点名</span><span class="fill-v">________</span></div>
-    <div class="fill-row"><span class="fill-k">主理人联系方式（微信）</span><span class="fill-v">________</span></div>
+    <div class="fill-row"><span class="fill-k">网站入口（注册/登录/建 Key）</span><span class="fill-v">https://compute-shop.pages.dev</span></div>
+    <div class="fill-row"><span class="fill-k">API 接口地址（填到客户端）</span><span class="fill-v">https://csapi2.pages.dev</span></div>
+    <div class="fill-row"><span class="fill-k">站点名</span><span class="fill-v">算力小铺</span></div>
+    <div class="fill-row"><span class="fill-k">主理人联系方式（微信）</span><span class="fill-v">HWh999a / Emmanuel_Proverb35</span></div>
   </div>
 
   <div class="callout amber">
     <span class="lab">先看懂一个写法</span>
-    下文所有 <code>https://&lt;你的地址&gt;</code> 都替换成上面这个访问地址（<b>整段替换，包含 https://</b>）。比如访问地址是 <code>https://147-5-116-85.sslip.io</code>，那 Codex CLI 的 <code>base_url</code> 就是 <code>https://147-5-116-85.sslip.io/backend-api/codex</code>，脚本的 <code>base_url</code> 就是 <code>https://147-5-116-85.sslip.io/v1</code>。
+    两个网址别混：<b>网站入口</b>（<code>https://compute-shop.pages.dev</code>）用浏览器打开，用来注册、登录、建 Key、看余额；<b>API 接口地址</b>（<code>https://csapi2.pages.dev</code>）填到 Codex CLI、脚本、聊天客户端里。下面代码块里的地址都已经填好，直接复制即可。
   </div>
 
   <nav class="toc" aria-label="目录">
@@ -203,7 +204,7 @@
 
         <rect x="506" y="80" width="200" height="128" rx="14" class="s-blue"/>
         <text x="522" y="112" class="t-t2 t-blue">统一 API 地址</text>
-        <text x="522" y="142" class="t-m">https://你的地址</text>
+        <text x="522" y="142" class="t-m">https://csapi2.pages.dev</text>
         <text x="522" y="168" class="t-s" style="fill:#cfdbe8">一个地址接住所有请求</text>
 
         <line x1="710" y1="144" x2="748" y2="144" stroke="#5c7592" stroke-width="1.6" marker-end="url(#ar1)"/>
@@ -262,7 +263,7 @@
 
     <h3>第 1 步：打开网站，注册并登录</h3>
     <ol>
-      <li>浏览器打开上面那个访问地址（<code>https://147-5-116-85.sslip.io</code>）。</li>
+      <li>浏览器打开上面那个访问地址（<code>https://compute-shop.pages.dev</code>）。</li>
       <li>点「<b>注册</b>」，用<b>邮箱 + 密码</b>创建自己的账号，然后登录。没有邀请链接、没有邀请码，也不会给你发邮件验证——邮箱填对、密码记住就行。</li>
       <li>登录后你能看到的是：自己的余额、自己的 Key、自己的用量和请求日志。<b>看不到别人的，也没有账号池那一页</b>——不是权限出问题，是本来就这样设计。</li>
     </ol>
@@ -371,7 +372,7 @@
 
         <rect x="430" y="110" width="232" height="112" rx="14" class="s-teal"/>
         <text x="546" y="144" text-anchor="middle" class="t-t2 t-teal">同一个地址</text>
-        <text x="546" y="172" text-anchor="middle" class="t-m">https://你的地址</text>
+        <text x="546" y="172" text-anchor="middle" class="t-m">https://csapi2.pages.dev</text>
         <text x="546" y="198" text-anchor="middle" class="t-s" style="fill:#cfdbe8">一个地址接住所有请求</text>
 
         <line x1="666" y1="166" x2="712" y2="166" stroke="#5c7592" stroke-width="1.5" marker-end="url(#ar4)"/>
@@ -393,7 +394,7 @@ model_reasoning_effort = "medium"  <span class="c"># low / medium / high / xhigh
 
 [model_providers.sub2api]
 name = "sub2api"
-base_url = "https://&lt;你的地址&gt;/backend-api/codex"
+base_url = "https://csapi2.pages.dev/backend-api/codex"
 wire_api = "responses"
 env_key = "SUB2API_KEY"</code></pre>
     <p>把 Key 放进环境变量，然后直接跑 <code>codex</code>：</p>
@@ -409,7 +410,7 @@ codex</code></pre>
 <pre><code>from openai import OpenAI
 
 client = OpenAI(
-    base_url="https://&lt;你的地址&gt;/v1",
+    base_url="https://csapi2.pages.dev/v1",
     api_key="你的Key",
 )
 
@@ -427,7 +428,7 @@ print(resp.output_text)</code></pre>
     <h3>4.3 路径三：聊天客户端（Cherry Studio / LobeChat / Open WebUI 等）</h3>
     <ol>
       <li>新增一个提供商，类型选「<b>OpenAI 兼容</b>」。</li>
-      <li>API 地址填 <code>https://&lt;你的地址&gt;/v1</code>（<b>要带 <code>/v1</code></b>，不要只填域名）。</li>
+      <li>API 地址填 <code>https://csapi2.pages.dev/v1</code>（<b>要带 <code>/v1</code></b>，不要只填域名）。</li>
       <li>API Key 填你自己的那张。</li>
       <li>点「拉取 / 获取模型列表」，从列表里选一个模型（拉不到就以「模型广场」里列的为准）。</li>
       <li>强度：用<b>默认档</b>就行。你的客户端如果支持 <code>reasoning_effort</code> 这个参数，可以直接设 <code>low / medium / high / xhigh</code>。</li>
@@ -554,7 +555,7 @@ print(resp.output_text)</code></pre>
     </div>
     <div class="qa">
       <p class="q"><em>Q</em>报「模型不存在」，或者聊天客户端拉不到模型列表？</p>
-      <p class="a">模型名以<b>「模型广场」</b>（登录后能看到）为准，或者 <code>GET https://&lt;你的地址&gt;/v1/models</code> 看一眼，别凭记忆写别的名字。拉不到列表九成是地址不对：要填 <code>https://&lt;你的地址&gt;/v1</code>，<b>带 <code>/v1</code></b>；有的客户端不接受结尾多一个 <code>/</code>，去掉再试。</p>
+      <p class="a">模型名以<b>「模型广场」</b>（登录后能看到）为准，或者 <code>GET https://csapi2.pages.dev/v1/models</code> 看一眼，别凭记忆写别的名字。拉不到列表九成是地址不对：要填 <code>https://csapi2.pages.dev/v1</code>，<b>带 <code>/v1</code></b>；有的客户端不接受结尾多一个 <code>/</code>，去掉再试。</p>
     </div>
     <div class="qa">
       <p class="q"><em>Q</em>想让它更聪明一点 / 更快一点？</p>
@@ -570,7 +571,7 @@ print(resp.output_text)</code></pre>
     </div>
     <div class="qa">
       <p class="q"><em>Q</em>完全连不上？</p>
-      <p class="a">先用浏览器打开 <code>https://147-5-116-85.sslip.io</code>，能看到登录页就说明地址没写错、服务是活的；打不开就是服务那边的事，直接找主理人。找人时把<b>报错原文</b>发过去（记得把 Key 遮掉）。</p>
+      <p class="a">先用浏览器打开 <code>https://compute-shop.pages.dev</code>，能看到登录页就说明地址没写错、服务是活的；打不开就是服务那边的事，直接找主理人。找人时把<b>报错原文</b>发过去（记得把 Key 遮掉）。</p>
     </div>
   </section>
 

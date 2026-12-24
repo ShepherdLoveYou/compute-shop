@@ -1,112 +1,85 @@
-// Billing smoke test for a Sub2API instance in standard (billing) mode.
+// Smoke test for compute-shop (main domain) + csapi2 (API domain) + OCI Sub2API (standard billing mode).
+// Designed for production where Cloudflare Turnstile protects /auth/login and /auth/register:
+// - Always runs black-box checks (no login needed, never creates test users).
+// - Optional extended mode: pass TEST_API_KEY (a user key bound to openai-default) to verify
+//   balance gating / models access on the API domain.
 // Usage (Git Bash):
-//   ADMIN_EMAIL=... ADMIN_PASSWORD=... node scripts/verify-billing.mjs
-// Optional: SUB2API_BASE=https://147-5-116-85.sslip.io
-// Never hardcode credentials in this file.
+//   node scripts/verify-billing.mjs
+//   TEST_API_KEY=sk-... node scripts/verify-billing.mjs
+// Optional env: MAIN_BASE, API_BASE. Never hardcode secrets in this file.
 
-const BASE = (process.env.SUB2API_BASE || 'https://147-5-116-85.sslip.io').replace(/\/$/, '');
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
-if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
-  console.error('ADMIN_EMAIL / ADMIN_PASSWORD env vars are required');
-  process.exit(2);
-}
+const MAIN = (process.env.MAIN_BASE || 'https://compute-shop.pages.dev').replace(/\/$/, '');
+const API = (process.env.API_BASE || 'https://csapi2.pages.dev').replace(/\/$/, '');
+const TEST_API_KEY = process.env.TEST_API_KEY || '';
 
 const results = [];
 function check(name, ok, detail = '') {
-  results.push({ name, ok, detail });
+  results.push({ name, ok });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
 }
 
-async function call(method, path, token, body) {
-  const headers = { 'Content-Type': 'application/json' };
+async function req(base, method, path, token, body) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch(BASE + path, {
+  const res = await fetch(base + path, {
     method,
     headers,
+    redirect: 'manual',
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { /* non-JSON */ }
-  return { status: res.status, json, text };
+  try { json = JSON.parse(text); } catch { /* non-JSON (HTML, etc.) */ }
+  return { status: res.status, json, text, ct: res.headers.get('content-type') || '' };
 }
 
-const ts = Date.now();
-const email = `qa-billing-${ts}@test.local`;
-const password = 'QaPass12345!';
-let adminToken, userId, userToken, keyId, keyValue;
-
 try {
-  // 1. admin login
-  const al = await call('POST', '/api/v1/auth/login', null, { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
-  adminToken = al.json?.data?.access_token;
-  check('admin login', al.status === 200 && !!adminToken, `status=${al.status}`);
+  // 1. Main domain serves the storefront landing page (not the upstream SPA).
+  const home = await req(MAIN, 'GET', '/');
+  check('main / serves 算力小铺 landing page', home.status === 200 && home.text.includes('算力小铺') && !home.text.includes('vendor-vue'));
 
-  // 2. public settings
-  const ps = await call('GET', '/api/v1/settings/public');
+  // 2. Friend guide docs are served at /docs and reference the API short domain.
+  const docs = await req(MAIN, 'GET', '/docs');
+  const docsHtml = docs.status === 200 ? docs.text : '';
+  check('main /docs serves friend guide with csapi2 URL', docsHtml.includes('算力小铺') && docsHtml.includes('csapi2.pages.dev'));
+
+  // 3. Sub2API user console is reachable via main domain proxy.
+  const loginPage = await req(MAIN, 'GET', '/login');
+  check('main /login proxies Sub2API SPA', loginPage.status === 200 && loginPage.text.includes('vendor-vue'));
+
+  // 4. Public settings: billing mode on, manual top-up, Turnstile anti-bot on.
+  const ps = await req(MAIN, 'GET', '/api/v1/settings/public');
   const p = ps.json?.data || {};
-  check('registration_enabled=true', p.registration_enabled === true);
-  check('model_plaza_enabled=true', p.model_plaza_enabled === true);
-  check('payment_enabled=false', p.payment_enabled === false);
-  check('subscription_enabled=false', p.subscription_enabled === false);
+  check('settings: registration & model plaza enabled', p.registration_enabled === true && p.model_plaza_enabled === true);
+  check('settings: online payment & subscription disabled (manual top-up)', p.payment_enabled === false && p.subscription_enabled === false);
+  check('settings: Turnstile anti-bot enabled', p.turnstile_enabled === true);
 
-  // 3. self-register a new user
-  const reg = await call('POST', '/api/v1/auth/register', null, { email, password });
-  check('self-register new user', reg.status === 200, `status=${reg.status} ${reg.text.slice(0, 120)}`);
+  // 5. Admin endpoints and console are NOT exposed publicly on either domain.
+  const mainAdmin = await req(MAIN, 'GET', '/api/v1/admin/settings');
+  const apiAdmin = await req(API, 'GET', '/api/v1/admin/settings');
+  check('admin API blocked on main & API domains (404)', mainAdmin.status === 404 && apiAdmin.status === 404, `main=${mainAdmin.status} api=${apiAdmin.status}`);
 
-  // 4. user login
-  const ul = await call('POST', '/api/v1/auth/login', null, { email, password });
-  userToken = ul.json?.data?.access_token;
-  check('new user login', ul.status === 200 && !!userToken, `status=${ul.status}`);
+  // 6. API domain only proxies inference endpoints, not user auth/admin console.
+  const apiAuth = await req(API, 'POST', '/api/v1/auth/login', null, { email: 'x@y.z', password: 'x' });
+  check('API domain does not proxy /api/v1/auth/login (404)', apiAuth.status === 404);
 
-  // 5. find user id + initial balance via admin list
-  const list = await call('GET', `/api/v1/admin/users?page=1&page_size=20&search=${encodeURIComponent(email)}`, adminToken);
-  const item = (list.json?.data?.items || []).find((u) => u.email === email);
-  userId = item?.id;
-  check('new user initial balance is 0', !!item && Number(item.balance) === 0, `id=${userId} balance=${item?.balance}`);
+  // 7. Turnstile must reject credential-only login requests without a token.
+  const botLogin = await req(MAIN, 'POST', '/api/v1/auth/login', null, { email: 'nobody@example.com', password: 'wrong-password' });
+  check('login without Turnstile token rejected (anti-bot active)', botLogin.status === 400 && /TURNSTILE/i.test(botLogin.text));
 
-  // 6. create a key bound to openai-default (group id 2)
-  const ck = await call('POST', '/api/v1/keys', userToken, { name: 'qa-key', group_id: 2 });
-  keyId = ck.json?.data?.id;
-  keyValue = ck.json?.data?.key;
-  check('create API key in openai-default group', ck.status === 200 && !!keyValue, `status=${ck.status} ${ck.text.slice(0, 120)}`);
+  // 8. Unauthenticated model list on API domain is rejected upstream.
+  const noKey = await req(API, 'GET', '/v1/models');
+  check('API domain /v1/models without key -> 401', noKey.status === 401);
 
-  // 7. /v1/models with 0 balance (standard mode gates gateway endpoints on balance)
-  const modelsPre = await call('GET', '/v1/models', keyValue);
-  const preIsBalanceGate = modelsPre.status === 403 && /balance|余额|insufficient/i.test(modelsPre.text);
-  check('0-balance /v1/models gated by billing', preIsBalanceGate, `status=${modelsPre.status} body=${modelsPre.text.slice(0, 120)}`);
-  const model = 'gpt-5.5';
-
-  // 8. chat completion with 0 balance must be rejected by billing
-  const cc1 = await call('POST', '/v1/chat/completions', keyValue, { model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 8 });
-  const rejectedByBalance = cc1.status >= 400 && cc1.status < 500 && /balance|余额|quota|insufficient/i.test(cc1.text);
-  check('0-balance request rejected (billing)', rejectedByBalance, `status=${cc1.status} body=${cc1.text.slice(0, 160)}`);
-
-  // 9. admin tops up $5
-  const bal = await call('POST', `/api/v1/admin/users/${userId}/balance`, adminToken, { balance: 5, operation: 'add', notes: 'qa billing test' });
-  const after = bal.json?.data?.balance;
-  check('admin add $5 balance', bal.status === 200 && Number(after) === 5, `status=${bal.status} balance=${after}`);
-
-  // 10. after top-up: /v1/models works and the same chat request passes the balance gate
-  const models = await fetch(BASE + '/v1/models', { headers: { Authorization: 'Bearer ' + keyValue } });
-  const mj = await models.json().catch(() => null);
-  const modelIds = (mj?.data || []).map((m) => m.id);
-  check('GET /v1/models returns models after top-up', models.status === 200 && modelIds.length > 0, `status=${models.status} count=${modelIds.length}`);
-  const cc2 = await call('POST', '/v1/chat/completions', keyValue, { model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 8 });
-  const stillBalanceError = cc2.status >= 400 && cc2.status < 500 && /balance|余额|insufficient/i.test(cc2.text);
-  check('after top-up request is no longer blocked by balance', !stillBalanceError && (cc2.status >= 500 || cc2.status === 200), `status=${cc2.status} body=${cc2.text.slice(0, 140)}`);
+  // 9. Optional: check a real user key (0 balance should hit 403 INSUFFICIENT_BALANCE; funded key should get 200).
+  if (TEST_API_KEY) {
+    const models = await req(API, 'GET', '/v1/models', TEST_API_KEY);
+    const okGate = models.status === 200 || (models.status === 403 && /INSUFFICIENT_BALANCE|balance/i.test(models.text));
+    check('provided TEST_API_KEY behaves per balance state (200 funded / 403 INSUFFICIENT_BALANCE)', okGate, `status=${models.status}`);
+  }
 } catch (err) {
-  check('unexpected error', false, String(err && err.message ? err.message : err));
-} finally {
-  // cleanup: delete key then test user
-  try {
-    if (userToken && keyId) await call('DELETE', `/api/v1/keys/${keyId}`, userToken);
-    if (adminToken && userId) {
-      const del = await call('DELETE', `/api/v1/admin/users/${userId}`, adminToken);
-      console.log(`cleanup: delete test user status=${del.status}`);
-    }
-  } catch { /* best effort */ }
+  check('unexpected error', false, String(err?.message || err));
 }
 
 const failed = results.filter((r) => !r.ok);

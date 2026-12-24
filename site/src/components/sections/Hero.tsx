@@ -21,6 +21,9 @@ import RoutingSchematic from './RoutingSchematic'
 export default function Hero() {
   const { t } = useI18n()
   const { base, status, settings, links } = useInstance()
+  // Public API endpoint shown to users (short subdomain), decoupled from the console host.
+  const apiBase =
+    ((import.meta.env.VITE_API_PUBLIC_URL as string | undefined) || '').trim().replace(/\/+$/, '') || base
 
   const registrationOpen = settings?.registration_enabled !== false
   const primaryHref = registrationOpen ? links.register : links.login
@@ -148,11 +151,11 @@ export default function Hero() {
             </div>
 
             <div className="rise mt-8" style={{ animationDelay: '360ms' }}>
-              {base ? (
+              {apiBase ? (
                 <div className="max-w-[420px]">
                   <div className="mb-2 text-mono-label">{t.hero.endpointLabel}</div>
                   <CopyField
-                    value={`${base}/v1`}
+                    value={`${apiBase}/v1`}
                     label={t.hero.endpointCopy}
                     copiedLabel={t.hero.endpointCopied}
                   />

@@ -1,129 +1,109 @@
-# sub2api-storefront
+# 算力小铺（compute-shop）· Sub2API 营业前台与运维手册
 
-给已在 OCI 上运行的 **Sub2API 0.2.32** 加上「**预充值余额按量计费 + 自助注册 + 开源营业前台**」。
+基于 **Sub2API 原版（v0.2.32，standard 计费模式）** 搭建的付费小圈子 AI API 网关：预充值余额按 token 计费、朋友自助注册建 Key、微信转账后由主理人手动加美元余额（约 ¥7.3 = $1，按当日汇率）。
 
 - 设计文档：`docs/superpowers/specs/2026-12-23-storefront-billing-design.md`
 - 实现计划：`docs/superpowers/plans/2026-12-23-storefront-billing.md`
-- 实例：`https://147-5-116-85.sslip.io`（OCI `VM.Standard.A1.Flex` 1 OCPU / 4GB，`/opt/sub2api`，Docker Compose，Caddy 反代 `127.0.0.1:8080`）
-- 前台静态页：`site/`（fork 自 [`Unit-777/sub2api-pages`](https://github.com/Unit-777/sub2api-pages)，MIT，保留 `site/LICENSE`）
-  - **Cloudflare Pages（备用 / CDN）**：项目 `sub2api-home` → `https://sub2api-home.pages.dev`（文档 `https://sub2api-home.pages.dev/docs`；`docs.html` 会被 Pages 308 到 `/docs`）。已把该源加入 Sub2API `cors.allowed_origins`（`/opt/sub2api/data/config.yaml`，备份 `/root/sub2api.config.yaml.bak`）。
-  - **OCI 同机镜像（当前 `home_content` 指向它）**：`/opt/sub2api-home/` → `https://147-5-116-85.sslip.io/home/`（`?theme=dark&lang=zh`）；同域、无 CORS、国内外都随实例可达。
 
-## 目录
+## 1. 线上架构（前后端域名分离 + 源站隐藏）
 
-```
-docs/superpowers/specs/   设计文档
-docs/superpowers/plans/   实现计划
-scripts/verify-billing.mjs  计费冒烟脚本（注册→0 余额拦截→加余额→模型列表）
-site/                     营业前台（sub2api-pages fork）
-```
+| 入口 | 地址 | 作用 |
+|---|---|---|
+| 网站主域 | `https://compute-shop.pages.dev` | 落地页（静态 React）+ 朋友文档 `/docs`；`/login`、`/register`、用户面板及 `/api/v1`（非 admin）由 Pages Function 反代到源站 |
+| API 短子域 | `https://csapi2.pages.dev` | 只反代推理/模型路径（`/v1/*`、`/backend-api/codex/*`、`/health`），供 Codex CLI / SDK / 客户端填写 Base URL（填到 `https://csapi2.pages.dev/v1`） |
+| OCI 源站 | `https://147-5-116-85.sslip.io` | Sub2API + PostgreSQL + Redis（Docker Compose，`/opt/sub2api`）。Caddy 强制校验 `X-Origin-Auth` 密钥头，无密钥一律 **403**（仅 `/health` 开放） |
 
-## 管理员操作小抄
+- 两个 Pages Function 从各自的 Cloudflare Pages secret `ORIGIN_AUTH_SECRET` 注入源站密钥（密钥保存在本地 `../sub2api-oci/prod/ORIGIN-SECRET.txt`，不入库）。
+- **管理后台不对公网开放**：主域 Function 屏蔽 `/admin`、`/api/v1/admin`、`/setup`、`/home`（返回 404）；API 域只放行推理路径；容器只监听服务器 `127.0.0.1:8080`。主理人通过 SSH 本地端口转发进入后台。
+- Cloudflare 免费层自带 L3/L4 与 L7 DDoS 清洗：公网流量先到 Pages（Cloudflare 边缘），源站即使被发现没有密钥也返回 403。
+- 旧 Pages 项目 `sub2api-home` 已删除；`/opt/sub2api-home/` 镜像已不再作为主入口。
 
-> 管理员账号：`admin-62a422@sub2api.local`（密码见 `../sub2api-oci/prod/ADMIN-CREDENTIALS.txt`，不入库）。登录后先完成/确认管理员合规承诺弹窗。
+## 2. 主理人怎么进后台
 
-### 1. 给朋友加余额（手动充值，按当日汇率折算：约 ¥7.3 = $1）
+### 方式 A：双击一键脚本（推荐）
+- Windows：双击 `scripts/open-admin-tunnel.cmd`
+- macOS / Git Bash：`bash scripts/open-admin-tunnel.sh`
 
-- 页面：**用户管理 → 找到该用户 → 编辑 → 余额 → 调整（加）**，填美元金额与备注。
-- API（等价）：
+保持窗口不关闭，浏览器打开 **`http://localhost:18080`**。
 
+### 方式 B：手动命令
 ```bash
-TOKEN=$(curl -s -X POST https://147-5-116-85.sslip.io/api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"admin-62a422@sub2api.local","password":"<管理员密码>"}' | jq -r .data.access_token)
-curl -s -X POST https://147-5-116-85.sslip.io/api/v1/admin/users/<用户ID>/balance \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"balance":7.3,"operation":"add","notes":"微信转账 ¥53.3，按 7.3 折算"}'
+ssh -i "../sub2api-oci/ssh/sub2api.key" -N -L 18080:127.0.0.1:8080 ubuntu@147.5.116.85
 ```
 
-### 2. 看用量 / 余额
+- 管理员账号密码见 `../sub2api-oci/prod/ADMIN-CREDENTIALS.txt`（仅本地保存，不入库）。建议首次登录后立即修改密码。
+- 登录页有 Cloudflare Turnstile 人机验证（已配置支持 `compute-shop.pages.dev` 与 `localhost`），正常浏览器登录会自动通过。
 
-- 用户端：「用量」「日志」看自己的请求与 token；管理员在「用户管理 / 用量」看全部。
-- 计费口径：按 Sub2API 内置官方模型价从余额按 token 扣；新用户初始余额 0，不充值无法调用（`INSUFFICIENT_BALANCE`）。
+## 3. 日常运营小抄
 
-### 3. 调价 / 分组
+### 3.1 加余额（微信转账后）
+- 后台：**用户管理 → 找到该用户 → 编辑 → 余额 → 调整（加）**，填美元金额与备注。
+- 汇率参考：约 ¥7.3 = $1（按当天实际汇率折算，在备注里写清微信实收人民币与汇率）。
+- 等价 API（需后台登录态 JWT，脚本调 API 会受 Turnstile 拦截，推荐直接用网页操作）：
+  `POST /api/v1/admin/users/<用户ID>/balance`，body `{"balance":7.3,"operation":"add","notes":"微信 ¥53.3 @7.3"}`
 
-- 分组：`openai-default`（id 2，platform=openai，`rate_multiplier=1.0`）。要整体加价/打折：**分组管理 → 编辑 → 倍率**。
-- 新注册用户默认可选该分组；Key 新建时选 `openai-default`；每人最多 3 张 Key（`API_KEY_CREATE_MAX_ACTIVE_PER_USER=3`）。
+### 3.2 计费与分组
+- `RUN_MODE=standard`：新用户初始余额 0，余额不足时调用模型返回 `403 INSUFFICIENT_BALANCE`。
+- 分组 `openai-default`（id=2，platform=openai，`rate_multiplier=1.0`）。调整套餐价格：分组管理 → 编辑 → 倍率。
+- 每人最多 3 张 Key（`API_KEY_CREATE_MAX_ACTIVE_PER_USER=3`）；Key 必须选 `openai-default` 分组。
+- 已开启**默认用户每分钟请求数上限 `default_user_rpm_limit = 60`**，防止单个用户脚本失控刷量；`default.user_concurrency = 5`。
 
-### 4. 接入 Codex 上游账号（真实调用与扣费验证的前置）
+### 3.3 安全与防刷配套现状
+| 项目 | 状态 | 说明 |
+|---|---|---|
+| 源站隐藏与回源鉴权 | ✅ 已开启 | Caddy 校验 `X-Origin-Auth`；密钥只存在 Pages secret |
+| 管理后台公网隔离 | ✅ 已开启 | 公网 admin 路径 404；仅 SSH 隧道可达 |
+| Cloudflare Turnstile | ✅ 已开启 | 登录、注册均需人机验证（凭据备份在 `../sub2api-oci/prod/TURNSTILE.txt`） |
+| 登录/注册接口限流 | ✅ 内置开启 | 服务端自带限流（Redis 异常时 fail-close） |
+| 用户 RPM 限流 | ✅ 60 RPM | `default_user_rpm_limit=60` |
+| 每日数据库备份 | ✅ 已配置 | systemd timer `sub2api-backup.timer` 每天 19:30 UTC（北京时间 03:30）执行 `/root/backup-sub2api.sh`，产物在 `/root/backups/sub2api/`，保留 14 天（含 `pg_dump` 压缩包与配置归档，权限 600） |
+| 邮箱验证 / 找回密码 | ⏸ 待配 SMTP | 需 SMTP 发信凭据，配置 `smtp_host`/`smtp_port`/`smtp_username`/`smtp_password`/`smtp_from_email`/`smtp_from_name` 后再开启 `email_verify_enabled` / `password_reset_enabled` |
+| 在线支付自动充值 | ⏸ P1 后续 | 当前手动加余额；接入支付网关后开 `payment_enabled` |
+| 上游账号余量邮件告警 | ⏸ 依赖 SMTP | SMTP 配好后可开 `balance_low_notify_enabled` / `account_quota_notify_emails` |
 
-- **账号 → 新建**：平台 OpenAI、类型 **Codex OAuth**，浏览器登录 ChatGPT，把跳回的 `http://localhost:1455/auth/callback?...` 整条 URL 粘回；确认账号在 `openai-default` 分组内。
-- 加完账号后可用 `node scripts/verify-billing.mjs` 复验真实扣费（余额应随 usage 减少）。
+> 关于把 OCI 安全列表 80/443 只放行 Cloudflare IP：当前源站证书是 Caddy 用 Let's Encrypt HTTP-01/TLS-ALPN 签发的（`sslip.io` 不属于我们的 Cloudflare 账号），若限制 80/443 来源会导致证书续期失败。现有 `X-Origin-Auth` 密钥锁已能阻断非 Pages 回源的应用层请求；若以后换成自有域名 + Cloudflare 回源，再收紧网络层白名单。
 
-### 5. 以后要接自动支付（P1）
+### 3.4 接入 Codex 上游账号（真实出 token 的前提）
+- 后台 **账号 → 新建**：平台 OpenAI、类型 **Codex OAuth**，登录 ChatGPT 后把回调 URL 粘回；确保账号归入 `openai-default` 分组。
+- 上游账号接入前，已充值用户请求会返回 503（无可用上游），属预期。
 
-- 系统设置 → 支付设置：配置 易支付（ZPay 等）/ 支付宝官方 / 微信官方 / Stripe 商户参数；保存后开启 `payment_enabled=true`，用户端 `/purchase` 即出现自助充值；首页「充值」入口随 `payment_enabled` 自动显示（当前为手动加余额，故隐藏）。
+## 4. 目录与发布
 
-### 6. 站点设置（当前值）
+```
+api-proxy/                API 短子域 csapi2 的 Pages Function（wrangler.toml + functions/[[path]].js）
+site/                     主域 compute-shop 源码（fork 自 Unit-777/sub2api-pages，MIT）
+site/functions/[[path]].js 主域 Pages Function：静态白名单优先，控制台与 /api 反代并屏蔽 admin
+scripts/open-admin-tunnel.* 一键打开后台 SSH 隧道（.cmd 可双击）
+scripts/verify-billing.mjs 线上黑盒冒烟测试（适配 Turnstile，不污染生产数据）
+```
 
-| 设置 | 值 |
-|---|---|
-| `registration_enabled` | `true`（自助注册，无邮箱验证） |
-| `model_plaza_enabled` | `true`（`/model-plaza` 模型广场/价格） |
-| `payment_enabled` | `false`（先手动加余额） |
-| `subscription_enabled` / `affiliate_enabled` | `false` |
-| `promo_code_enabled` | `true`（兑换码留作后续活动） |
-| `site_name` / `site_subtitle` | `Sub2API` / `小圈子 AI API 服务 · 按量计费`（站点名待主理人定） |
-| `home_content` | `https://147-5-116-85.sslip.io/home/?theme=dark&lang=zh` |
-| `doc_url` | `https://147-5-116-85.sslip.io/home/docs.html` |
-| `contact_info` | 留空（待填主理人微信） |
-
-## 前台构建 / 更新
-
+### 发布主域 `compute-shop`
 ```bash
 cd site
-# 更新文档：把最新的朋友版文档 HTML 复制为 public/docs.html
 cp ../../sub2api-edge/docs/product/2026-12-21-friend-guide.html public/docs.html
 npm ci
-npm run build            # 产物 dist/（含 docs.html）
-```
-
-### 发布到 OCI 镜像（当前主用，同域最稳）
-
-```bash
-W="../sub2api-oci"; IP=$(cat $W/public-ip.txt); KEY="$W/ssh/sub2api.key"
-ssh -i "$KEY" ubuntu@$IP 'rm -rf /tmp/sub2api-home && mkdir -p /tmp/sub2api-home'
-scp -i "$KEY" -r dist/. ubuntu@$IP:/tmp/sub2api-home/
-ssh -i "$KEY" ubuntu@$IP 'sudo rm -rf /opt/sub2api-home && sudo mv /tmp/sub2api-home /opt/sub2api-home && sudo chmod -R a+rX /opt/sub2api-home'
-```
-
-Caddyfile 已含：
-
-```
-handle_path /home/* {
-    root * /opt/sub2api-home
-    file_server
-}
-```
-
-### 发布到 Cloudflare Pages（备用）
-
-本机 `cf` CLI 已登录（OAuth token 含 `pages:write`），用它驱动 wrangler 即可（无需另登 wrangler）：
-
-```bash
+npm run build
 export CLOUDFLARE_API_TOKEN=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.env.APPDATA + '/xdg.config/cloudflare/config/default.json','utf8')).oauth_token)")
 export CLOUDFLARE_ACCOUNT_ID=e84b6fb131dff2aa2914ba30e180bd49
-npx wrangler@4.176.2 pages deploy dist --project-name sub2api-home --branch main --commit-dirty=true
+npx wrangler@4.176.2 pages deploy dist --project-name compute-shop --branch main --commit-dirty=true
+```
+注意：不要给 `site/public` 加 SPA 全兜底 `_redirects`，也不要改 Pages 项目的 SPA fallback 配置，否则 `[[path]].js` 的静态白名单判定会受影响。
+
+### 发布 API 域 `csapi2`
+```bash
+cd api-proxy
+npx wrangler@4.176.2 pages deploy dist --project-name csapi2 --branch main --commit-dirty=true
+# wrangler.toml 必须保留 compatibility_flags = ["nodejs_compat"]（流式转发依赖）
+# 首次或密钥轮换时需重新设置 secret：
+# npx wrangler@4.176.2 pages secret put ORIGIN_AUTH_SECRET --project-name csapi2
+# npx wrangler@4.176.2 pages secret put ORIGIN_AUTH_SECRET --project-name compute-shop
 ```
 
-- 项目：`sub2api-home` → `https://sub2api-home.pages.dev`（备用/CDN；`home_content` 仍指向 OCI 镜像）。
-- 要切到 Pages 做首页：把 `home_content` 改成 `https://sub2api-home.pages.dev/?theme=dark&lang=zh` 即可（CORS 已配好，实测「已连接」）。
-- 备注：`*.pages.dev` 在部分大陆网络不稳；cloudflared quick tunnel 的 `*.trycloudflare.com` 地址每次重启都会变、且需常驻进程，不适合做稳定首页入口；named tunnel 需要自有域名。所以「无域名」场景下用 Pages 的固定子域名最合适。
-
-## 计费冒烟脚本
+## 5. 线上冒烟测试
 
 ```bash
-cd sub2api-storefront
-AE=$(grep '^ADMIN_EMAIL=' ../sub2api-oci/prod/.env | cut -d= -f2)
-AP=$(grep '^ADMIN_PASSWORD=' ../sub2api-oci/prod/.env | cut -d= -f2-)
-ADMIN_EMAIL="$AE" ADMIN_PASSWORD="$AP" node scripts/verify-billing.mjs
+node scripts/verify-billing.mjs
+# 可选：拿一张测试 Key（绑定 openai-default）验证 0 余额 403 / 有余额 200
+TEST_API_KEY=sk-... node scripts/verify-billing.mjs
 ```
-
-期望输出 `SUMMARY: 14/14 passed`（注册 → 0 余额被计费拦截 → 加 $5 → 模型列表 200 → 不再被余额拦截；无上游账号时 503 属预期）。
-
-## 待主理人补的占位
-
-- 站点名（现用 `Sub2API`）
-- 主理人联系方式（微信）→ 填 Sub2API `contact_info` 与 `site/.env.production` 的 `VITE_CONTACT_URL`（改完重建 + 重新部署/镜像）
-- 真实扣费复验：需管理员在后台 OAuth 授权至少 1 个 Codex 账号后重跑 `scripts/verify-billing.mjs`（余额应随 usage 减少）
+测试不会注册临时用户、不会写脏数据，期望输出 `SUMMARY: 10/10 passed`（提供 `TEST_API_KEY` 时为 `11/11`）。

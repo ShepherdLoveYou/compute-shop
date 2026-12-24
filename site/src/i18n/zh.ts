@@ -19,7 +19,7 @@ export const zh = {
   hero: {
     // Split on purpose: a single string lets the browser break inside 调用.
     titleLines: ['一个接口地址', '调用所有大模型'],
-    lead: '同一个网关接入 GPT 等主流模型，提供 OpenAI 兼容接口，客户端只需替换 Base URL。按量计费，余额充值请联系主理人。',
+    lead: '同一个网关接入 GPT 等主流模型，提供 OpenAI 兼容接口，客户端只需替换 Base URL。按量计费，余额充值请联系主理人（微信：HWh999a / Emmanuel_Proverb35）。',
     ctaPrimary: '获取 API Key',
     statusConnecting: '正在识别实例',
     statusLive: '已连接',
