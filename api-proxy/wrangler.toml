@@ -2,3 +2,8 @@ name = "csapi2"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
+
+# Required Pages configuration (Project Settings -> Variables and Secrets):
+# - Variable: ORIGIN_URL = "https://origin.example.com" (Sub2API origin base URL, no trailing slash)
+# - Secret:   ORIGIN_AUTH_SECRET (must match the X-Origin-Auth secret on the origin Caddy)
+# Note: after changing Pages environment variables or secrets, trigger a new deployment for them to take effect.

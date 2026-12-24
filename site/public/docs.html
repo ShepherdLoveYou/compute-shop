@@ -232,7 +232,7 @@
         <text x="58" y="93" text-anchor="middle" class="t-b" style="fill:#06211d;font-size:13px;font-weight:800">1</text>
         <text x="82" y="94" class="t-t2">注册并登录</text>
         <text x="40" y="136" class="t-s" style="fill:#cfdbe8">打开网站 → 点「注册」</text>
-        <text x="40" y="162" class="t-s" style="fill:#cfdbe8">邮箱 + 密码创建账号</text>
+        <text x="40" y="162" class="t-s" style="fill:#cfdbe8">邮箱 + 密码 + 验证码</text>
         <text x="40" y="188" class="t-s" style="fill:#cfdbe8">用这个账号登录</text>
 
         <line x1="308" y1="132" x2="336" y2="132" stroke="#5c7592" stroke-width="1.6" marker-end="url(#ar2)"/>
@@ -264,12 +264,13 @@
     <h3>第 1 步：打开网站，注册并登录</h3>
     <ol>
       <li>浏览器打开上面那个访问地址（<code>https://compute-shop.pages.dev</code>）。</li>
-      <li>点「<b>注册</b>」，用<b>邮箱 + 密码</b>创建自己的账号，然后登录。没有邀请链接、没有邀请码，也不会给你发邮件验证——邮箱填对、密码记住就行。</li>
+      <li>点「<b>注册</b>」，在首屏填好<b>邮箱（Email）+ 密码（Password）+ 确认密码（Confirm Password）</b>（按页面提示设置密码即可，Promo Code 选填留空），然后点底部的「<b>Continue / 继续</b>」。首屏没有验证码输入框；页面上的 Cloudflare 人机验证（Turnstile）会自动通过。</li>
+      <li>进入下一步后获取并填入邮箱验证码：去邮箱查收「<b>算力小铺</b>」（<code>verify@alphacrisis.com</code>）发来的验证码邮件（收不到先看垃圾邮件），填入完成注册。密码记好，忘记密码可在登录页点「<b>忘记密码</b>」通过邮箱重置。</li>
       <li>登录后你能看到的是：自己的余额、自己的 Key、自己的用量和请求日志。<b>看不到别人的，也没有账号池那一页</b>——不是权限出问题，是本来就这样设计。</li>
     </ol>
     <div class="callout">
       <span class="lab">备选情况</span>
-      如果主理人是直接给你开的号，你会拿到「账号 + 初始密码」，首次登录记得改密码。默认走自助注册，这种情况不常见。
+      如果主理人是直接给你开的号，你会拿到「账号 + 初始密码」，首次登录记得改密码。默认推荐自助注册（自助注册需要邮箱验证码完成邮箱验证），主理人代开号的情况不常见。
     </div>
 
     <h3>第 2 步：找主理人充值（不充值用不了）</h3>
@@ -567,7 +568,7 @@ print(resp.output_text)</code></pre>
     </div>
     <div class="qa">
       <p class="q"><em>Q</em>密码忘了？</p>
-      <p class="a">找主理人重置。重置后你会拿到一个新的密码，登录后记得改成只有你知道的。</p>
+      <p class="a">在登录页点「<b>忘记密码</b>」，通过注册邮箱收取验证码自助重置即可（发件人「算力小铺」，注意检查垃圾邮件）；也可以找主理人协助。</p>
     </div>
     <div class="qa">
       <p class="q"><em>Q</em>完全连不上？</p>

@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically verify sub2api-smtp-bridge shares sub2api netns
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=30
+AccuracySec=5s
+Unit=sub2api-smtp-bridge-check.service
+
+[Install]
+WantedBy=timers.target

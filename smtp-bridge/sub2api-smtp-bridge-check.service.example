@@ -1,0 +1,7 @@
+[Unit]
+Description=Check sub2api-smtp-bridge network namespace sync with sub2api container
+After=docker.service sub2api-smtp-bridge.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/smtp-bridge/ensure-synced.sh

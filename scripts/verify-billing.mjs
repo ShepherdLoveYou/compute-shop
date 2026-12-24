@@ -48,12 +48,14 @@ try {
   const loginPage = await req(MAIN, 'GET', '/login');
   check('main /login proxies Sub2API SPA', loginPage.status === 200 && loginPage.text.includes('vendor-vue'));
 
-  // 4. Public settings: billing mode on, manual top-up, Turnstile anti-bot on.
+  // 4. Public settings: billing mode on, manual top-up, Turnstile & email verification on.
   const ps = await req(MAIN, 'GET', '/api/v1/settings/public');
   const p = ps.json?.data || {};
   check('settings: registration & model plaza enabled', p.registration_enabled === true && p.model_plaza_enabled === true);
   check('settings: online payment & subscription disabled (manual top-up)', p.payment_enabled === false && p.subscription_enabled === false);
   check('settings: Turnstile anti-bot enabled', p.turnstile_enabled === true);
+  check('settings: email verification enabled (email_verify_enabled)', p.email_verify_enabled === true);
+  check('settings: password reset enabled (password_reset_enabled)', p.password_reset_enabled === true);
 
   // 5. Admin endpoints and console are NOT exposed publicly on either domain.
   const mainAdmin = await req(MAIN, 'GET', '/api/v1/admin/settings');

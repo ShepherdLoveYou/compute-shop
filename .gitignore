@@ -1,3 +1,12 @@
-
-api-proxy/.wrangler/
-api-proxy/dist/
+node_modules/
+dist/
+*.local
+.env
+.env.*
+!.env.example
+.wrangler/
+.dev.vars
+__pycache__/
+*.pyc
+*.pem
+*.key

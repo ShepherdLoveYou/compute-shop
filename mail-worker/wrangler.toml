@@ -1,0 +1,13 @@
+name = "sub2api-mail-sender"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[send_email]]
+name = "EMAIL"
+# Keep allowed_sender_addresses in sync with MAIL_FROM_ADDRESS below.
+allowed_sender_addresses = ["verify@alphacrisis.com"]
+
+[vars]
+MAIL_FROM_ADDRESS = "verify@alphacrisis.com"
+MAIL_FROM_NAME = "算力小铺"
+MAIL_REPLY_TO = "verify@alphacrisis.com"

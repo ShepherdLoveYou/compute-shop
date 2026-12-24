@@ -1,7 +1,7 @@
 // Pages Function on the main domain: proxy the Sub2API user console & its user APIs
 // (everything except static landing assets and admin paths) to the OCI origin.
 // The origin enforces X-Origin-Auth; the secret is provided via Pages secret ORIGIN_AUTH_SECRET.
-const UPSTREAM = 'https://147-5-116-85.sslip.io';
+// The origin base URL is configured via Pages environment variable ORIGIN_URL.
 
 const BLOCKED_PREFIXES = ['/api/v1/admin', '/admin', '/setup', '/home'];
 const STATIC_PAGES = new Set(['/', '/index.html', '/docs', '/docs.html', '/favicon.svg', '/manifest.webmanifest']);
@@ -16,6 +16,14 @@ export async function onRequest(context) {
   const req = context.request;
   const url = new URL(req.url);
   const path = url.pathname;
+  const upstreamBase = (context.env.ORIGIN_URL || '').replace(/\/$/, '');
+
+  if (!upstreamBase) {
+    return new Response(JSON.stringify({ error: { message: 'ORIGIN_URL is not configured', type: 'configuration_error' } }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   if (isBlocked(path)) {
     return new Response(JSON.stringify({ error: { message: 'not found', type: 'not_found' } }), {
@@ -48,7 +56,7 @@ export async function onRequest(context) {
   const init = { method: req.method, headers, redirect: 'manual' };
   if (!['GET', 'HEAD'].includes(req.method)) init.body = req.body;
 
-  const upstream = await fetch(UPSTREAM + path + url.search, init);
+  const upstream = await fetch(upstreamBase + path + url.search, init);
   const rh = new Headers(upstream.headers);
   for (const h of ['x-frame-options', 'content-security-policy']) rh.delete(h);
   return new Response(upstream.body, { status: upstream.status, headers: rh });

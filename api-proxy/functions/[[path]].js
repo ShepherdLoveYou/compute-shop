@@ -1,6 +1,6 @@
 // Pages Function: reverse-proxy inference/model endpoints to the Sub2API origin on OCI.
 // Only public gateway paths are exposed; admin/user-console paths are blocked (404).
-const UPSTREAM = 'https://147-5-116-85.sslip.io';
+// The origin base URL is configured via Pages environment variable ORIGIN_URL.
 
 const ALLOWED_PREFIXES = ['/v1/', '/backend-api/codex/'];
 const ALLOWED_EXACT = ['/v1/models', '/health'];
@@ -9,6 +9,14 @@ export async function onRequest(context) {
   const req = context.request;
   const url = new URL(req.url);
   const path = url.pathname;
+  const upstreamBase = (context.env.ORIGIN_URL || '').replace(/\/$/, '');
+
+  if (!upstreamBase) {
+    return new Response(JSON.stringify({ error: { message: 'ORIGIN_URL is not configured', type: 'configuration_error' } }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   const allowed = ALLOWED_EXACT.includes(path) || ALLOWED_PREFIXES.some((p) => path.startsWith(p));
   if (!allowed || path.includes('..')) {
@@ -41,7 +49,7 @@ export async function onRequest(context) {
     init.body = req.body;
   }
 
-  const upstream = await fetch(UPSTREAM + path + url.search, init);
+  const upstream = await fetch(upstreamBase + path + url.search, init);
   const rh = new Headers(upstream.headers);
   for (const h of ['set-cookie', 'x-frame-options', 'content-security-policy', 'server', 'cf-ray']) {
     rh.delete(h);

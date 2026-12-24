@@ -1,0 +1,18 @@
+[Unit]
+Description=Sub2API SMTP to Mail Worker bridge (inside sub2api netns)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=/opt/smtp-bridge/bridge.env
+ExecStartPre=/bin/bash -c 'for i in $(seq 1 60); do [ "$$(docker inspect -f "{{.State.Running}}" sub2api 2>/dev/null)" = "true" ] && exit 0; sleep 2; done; echo "sub2api container not Running" >&2; exit 1'
+ExecStart=/opt/smtp-bridge/run-in-sub2api-netns.sh
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
