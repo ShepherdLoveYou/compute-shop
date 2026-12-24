@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sub2api-edge · 朋友上手指南</title>
+<style>
+  :root{
+    --bg:#080c12; --line:#1b2738; --line2:#243349;
+    --tx:#e6edf5; --tx2:#a8b8cb; --tx3:#7688a0;
+    --teal:#2dd4bf; --teal2:#5eead4; --blue:#60a5fa; --violet:#a78bfa; --amber:#fbbf24; --rose:#fb7185; --green:#34d399;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--tx);
+    font:15px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+    -webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(900px 520px at 12% -8%,rgba(45,212,191,.10),transparent 60%),
+               radial-gradient(820px 520px at 96% -4%,rgba(96,165,250,.10),transparent 58%)}
+  .wrap{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:0 22px 80px}
+
+  .hero{padding:58px 0 6px}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.08em;color:var(--teal2);
+    background:rgba(45,212,191,.08);border:1px solid rgba(45,212,191,.25);padding:5px 13px;border-radius:999px}
+  .eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--teal2);box-shadow:0 0 10px var(--teal2)}
+  h1{font-size:clamp(28px,5vw,42px);line-height:1.18;margin:18px 0 12px;letter-spacing:-.015em;font-weight:800}
+  h1 .sub{display:block;font-size:clamp(16px,2.3vw,21px);font-weight:500;color:var(--tx2);margin-top:12px;letter-spacing:0}
+  .lead{color:var(--tx2);font-size:15.5px;max-width:780px;margin:0}
+  .lead b{color:#fff}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+  .chip{font-size:12.5px;color:var(--tx2);border:1px solid var(--line);background:#0c131d;padding:4px 12px;border-radius:999px;white-space:nowrap}
+  .chip b{color:var(--teal2);font-weight:600}
+
+  .callout{border:1px solid var(--line);border-left:3px solid var(--teal);background:linear-gradient(180deg,#0e1620,#0b1119);
+    border-radius:0 12px 12px 0;padding:13px 17px;margin:14px 0;color:#c7d4e2;font-size:14.5px}
+  .callout b{color:#fff}
+  .callout.amber{border-left-color:var(--amber)}
+  .callout .lab{display:block;font-size:12px;letter-spacing:.08em;color:var(--tx3);margin-bottom:2px}
+
+  .fillbox{border:1px dashed rgba(45,212,191,.42);border-radius:14px;background:#0b1219;padding:16px 18px;margin:16px 0}
+  .fillbox .fh{font-size:12px;letter-spacing:.08em;color:var(--teal2);margin:0 0 10px}
+  .fill-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid #131d29}
+  .fill-row:first-of-type{border-top:none}
+  .fill-k{flex:none;min-width:130px;font-size:13px;color:var(--tx3)}
+  .fill-v{font-family:var(--mono);font-size:13.5px;color:var(--teal2);border-bottom:1px dashed rgba(94,234,212,.5);padding:0 6px 1px;min-width:240px}
+
+  .toc{margin:30px 0 6px;border:1px solid var(--line);border-radius:16px;background:#0b121b;padding:16px 16px 12px}
+  .toc-h{font-size:12px;color:var(--tx3);letter-spacing:.14em;margin:0 0 10px}
+  .toc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px}
+  .toc a{display:flex;gap:10px;align-items:baseline;text-decoration:none;color:#c7d4e2;padding:7px 10px;border-radius:9px;font-size:14px;border:1px solid transparent}
+  .toc a:hover{background:#111b28;border-color:var(--line);color:#fff}
+  .toc a span{color:var(--teal);font-size:12.5px;min-width:18px;font-variant-numeric:tabular-nums}
+
+  section{margin:24px 0;scroll-margin-top:16px}
+  .card{border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,#0d141e 0%,#0b1119 100%);padding:24px 26px 20px}
+  h2{display:flex;align-items:center;gap:12px;font-size:20px;line-height:1.35;margin:0 0 12px;letter-spacing:-.005em}
+  h2 .num{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:800;color:#06211d;
+    background:linear-gradient(135deg,var(--teal2),var(--teal));font-variant-numeric:tabular-nums}
+  h3{font-size:15.5px;margin:26px 0 8px;padding-left:11px;border-left:3px solid var(--teal);line-height:1.4}
+  p{margin:9px 0}
+  ul,ol{margin:8px 0;padding-left:21px}
+  li{margin:6px 0}
+  li::marker{color:var(--teal)}
+  .card > :first-child{margin-top:0}
+  .card > :last-child{margin-bottom:0}
+
+  figure{margin:18px 0;padding:14px 14px 4px;border:1px solid var(--line);border-radius:14px;background:#0a1018}
+  figure svg{display:block;width:100%;height:auto}
+  figcaption{margin-top:12px;padding:10px 2px 8px;border-top:1px dashed var(--line2);color:var(--tx2);font-size:13.5px;line-height:1.7}
+  figcaption .tag{display:inline-block;font-size:11.5px;color:#06211d;background:var(--teal2);border-radius:5px;padding:1px 8px;margin-right:8px;font-weight:800;vertical-align:1px}
+  figcaption b{color:#fff}
+
+  .tw{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:#0b121b}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:520px}
+  th{text-align:left;font-weight:600;color:#9fb2c8;background:#0f1823;padding:10px 14px;white-space:nowrap;border-bottom:1px solid var(--line)}
+  td{padding:10px 14px;border-top:1px solid #141f2c;color:#cfdbe8;vertical-align:top;line-height:1.7}
+  tbody tr:first-child td{border-top:none}
+  td b,td strong{color:#fff}
+  td:first-child{white-space:nowrap;color:#9fb2c8}
+  table.lv td:first-child{font-family:var(--mono);color:var(--teal2);font-size:12.5px}
+  table.tip td:first-child{white-space:normal;color:#9fb2c8;width:32%}
+
+  code{font-family:var(--mono);font-size:12.5px;background:#101a26;border:1px solid #1c2939;border-radius:5px;padding:1px 5px;color:#9fe8dd;word-break:break-word}
+  pre{margin:12px 0;background:#070c12;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;font:12.5px/1.75 var(--mono);color:#cbd5e1}
+  pre code{background:none;border:none;padding:0;color:inherit;font-size:12.5px}
+  pre .c{color:#5f7389}
+
+  .qa{border:1px solid var(--line);border-radius:12px;background:#0c141e;padding:11px 15px;margin:9px 0}
+  .qa .q{color:#fff;font-weight:700;font-size:14px;margin:0}
+  .qa .q em{font-style:normal;color:var(--teal2);font-weight:800;margin-right:6px}
+  .qa .a{color:#cfdbe8;font-size:13.8px;margin:4px 0 0}
+  .qa .a b{color:#fff}
+
+  .foot{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);color:var(--tx3);font-size:13px;line-height:1.8}
+  .foot b{color:var(--tx2)}
+
+  svg text{font-family:inherit}
+  .s-box{fill:#121b28;stroke:#243349;stroke-width:1.4}
+  .s-dark{fill:#0d151f;stroke:#22303f;stroke-width:1.4}
+  .s-teal{fill:#0e1e23;stroke:rgba(45,212,191,.45);stroke-width:1.5}
+  .s-blue{fill:#0e1726;stroke:rgba(96,165,250,.42);stroke-width:1.5}
+  .s-amber{fill:#1c1a12;stroke:rgba(251,191,36,.40);stroke-width:1.5}
+  .t-t2{fill:#e6edf5;font-size:15px;font-weight:700}
+  .t-b{fill:#e6edf5;font-size:13.5px;font-weight:600}
+  .t-s{fill:#a8b8cb;font-size:13.5px}
+  .t-m{fill:#8395ab;font-size:13px}
+  .t-teal{fill:#5eead4}
+  .t-blue{fill:#93c5fd}
+  .t-amber{fill:#fcd34d}
+
+  @media (max-width:640px){
+    .wrap{padding:0 14px 56px}
+    .hero{padding:36px 0 4px}
+    .card{padding:18px 14px 14px;border-radius:14px}
+    h2{font-size:18px}
+    h3{font-size:15px}
+    figure{padding:9px 7px 2px}
+    figcaption{font-size:13px}
+    .fill-v{min-width:180px}
+    .fill-k{min-width:100%}
+  }
+  @media print{
+    body{background:#fff;color:#111}
+    body::before{display:none}
+    .card,figure,.tw,.toc{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap" id="top">
+
+  <header class="hero">
+    <span class="eyebrow"><i></i>FRIEND GUIDE · 朋友上手指南</span>
+    <h1>sub2api-edge
+      <span class="sub">注册 → 充值 → 建 Key → 接进你的工具，十分钟够了</span>
+    </h1>
+    <p class="lead">这份是给<b>你（朋友）</b>看的：少术语、多图、照着做就行。技术细节不用管。<b>一句话说清这是什么</b>——主理人手里有几个高配 ChatGPT 账号（$200/月、$500/月 档），他把这些账号自带的 Codex 额度汇成了一个<b>统一的 API 地址</b>；你拿一张<b>自己的钥匙</b>（API Key）接进去，就能在自己的 AI 工具里用。<b>现在是收费的小圈子服务：先充值、后使用、按量计费</b>，用多少扣多少。</p>
+    <div class="chips">
+      <span class="chip">日期 <b>2026-12-21</b></span>
+      <span class="chip">给谁看 <b>朋友（付费使用）</b></span>
+      <span class="chip">要准备 <b>浏览器 + 微信 + 终端（可选）+ 10 分钟</b></span>
+      <span class="chip"><b>5 张图</b> · 9 个小节</span>
+    </div>
+  </header>
+
+  <div class="fillbox">
+    <p class="fh">主理人填写区 · 把下面两个空填好，然后把整份发给朋友</p>
+    <div class="fill-row"><span class="fill-k">访问地址</span><span class="fill-v">https://147-5-116-85.sslip.io</span></div>
+    <div class="fill-row"><span class="fill-k">站点名</span><span class="fill-v">________</span></div>
+    <div class="fill-row"><span class="fill-k">主理人联系方式（微信）</span><span class="fill-v">________</span></div>
+  </div>
+
+  <div class="callout amber">
+    <span class="lab">先看懂一个写法</span>
+    下文所有 <code>https://&lt;你的地址&gt;</code> 都替换成上面这个访问地址（<b>整段替换，包含 https://</b>）。比如访问地址是 <code>https://147-5-116-85.sslip.io</code>，那 Codex CLI 的 <code>base_url</code> 就是 <code>https://147-5-116-85.sslip.io/backend-api/codex</code>，脚本的 <code>base_url</code> 就是 <code>https://147-5-116-85.sslip.io/v1</code>。
+  </div>
+
+  <nav class="toc" aria-label="目录">
+    <p class="toc-h">目 录</p>
+    <div class="toc-grid">
+      <a href="#s1"><span>01</span>三十秒看懂</a>
+      <a href="#s2"><span>02</span>上手三步</a>
+      <a href="#s3"><span>03</span>余额与计费</a>
+      <a href="#s4"><span>04</span>三条接入路径</a>
+      <a href="#s5"><span>05</span>模型强度是什么</a>
+      <a href="#s6"><span>06</span>看自己的余额与用量</a>
+      <a href="#s7"><span>07</span>规则与边界</a>
+      <a href="#s8"><span>08</span>常见问题</a>
+      <a href="#s9"><span>09</span>术语小抄</a>
+    </div>
+  </nav>
+
+  <!-- ============ 01 ============ -->
+  <section id="s1" class="card">
+    <h2><span class="num">01</span>三十秒看懂</h2>
+
+    <figure>
+      <svg viewBox="0 0 960 320" role="img" aria-label="全景：你 → 你的 API Key 与你的余额 → 统一 API 地址 → 主理人的账号池">
+        <defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#5c7592"/></marker></defs>
+        <rect x="24" y="80" width="176" height="128" rx="14" class="s-teal"/>
+        <text x="40" y="112" class="t-t2 t-teal">你（朋友）</text>
+        <text x="40" y="142" class="t-s" style="fill:#cfdbe8">注册 → 登录</text>
+        <text x="40" y="168" class="t-s" style="fill:#cfdbe8">建 Key · 充值</text>
+
+        <path d="M204 112 C 224 112, 224 74, 244 74" fill="none" stroke="#5c7592" stroke-width="1.6" marker-end="url(#ar1)"/>
+        <path d="M204 176 C 224 176, 224 210, 244 210" fill="none" stroke="#5c7592" stroke-width="1.6" marker-end="url(#ar1)"/>
+
+        <rect x="248" y="24" width="210" height="100" rx="14" class="s-box"/>
+        <text x="264" y="54" class="t-t2">你的 API Key</text>
+        <text x="264" y="82" class="t-s" style="fill:#cfdbe8">最多 3 张</text>
+        <text x="264" y="106" class="t-s" style="fill:#cfdbe8">丢了吊销重建</text>
+
+        <rect x="248" y="160" width="210" height="100" rx="14" class="s-amber"/>
+        <text x="264" y="190" class="t-t2 t-amber">你的余额</text>
+        <text x="264" y="218" class="t-s" style="fill:#cfdbe8">微信充值进来</text>
+        <text x="264" y="242" class="t-s" style="fill:#cfdbe8">用多少扣多少</text>
+
+        <path d="M462 74 C 486 74, 486 124, 502 124" fill="none" stroke="#5c7592" stroke-width="1.6" marker-end="url(#ar1)"/>
+        <path d="M462 210 C 486 210, 486 164, 502 164" fill="none" stroke="#5c7592" stroke-width="1.6" marker-end="url(#ar1)"/>
+
+        <rect x="506" y="80" width="200" height="128" rx="14" class="s-blue"/>
+        <text x="522" y="112" class="t-t2 t-blue">统一 API 地址</text>
+        <text x="522" y="142" class="t-m">https://你的地址</text>
+        <text x="522" y="168" class="t-s" style="fill:#cfdbe8">一个地址接住所有请求</text>
+
+        <line x1="710" y1="144" x2="748" y2="144" stroke="#5c7592" stroke-width="1.6" marker-end="url(#ar1)"/>
+
+        <rect x="752" y="80" width="184" height="128" rx="14" class="s-dark"/>
+        <text x="768" y="112" class="t-t2">主理人的账号池</text>
+        <text x="768" y="142" class="t-s" style="fill:#cfdbe8">3 个 ChatGPT 账号</text>
+        <text x="768" y="168" class="t-s" style="fill:#cfdbe8">你看不到，不用管</text>
+
+        <text x="24" y="296" class="t-m">两样东西缺一不可：一张 Key（证明是你）+ 一笔余额（能用多少）。后面的挑号、换号、限流重试，系统自己做。</text>
+      </svg>
+      <figcaption><span class="tag">这张图说明什么</span>你这边就<b>两样东西</b>——一张 <b>Key</b>（证明是你）+ 一笔<b>余额</b>（能用多少），两样都齐了才能调。后半段的账号池是主理人管的，<b>你看不到也不用管</b>；哪个账号还有额度、该派给谁，系统自己挑。</figcaption>
+    </figure>
+  </section>
+
+  <!-- ============ 02 ============ -->
+  <section id="s2" class="card">
+    <h2><span class="num">02</span>上手三步</h2>
+
+    <figure>
+      <svg viewBox="0 0 960 306" role="img" aria-label="上手三步：注册并登录 → 找主理人充值 → 建 Key 并接入">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#5c7592"/></marker></defs>
+        <rect x="24" y="56" width="280" height="152" rx="14" class="s-teal"/>
+        <circle cx="58" cy="88" r="13" fill="#2dd4bf"/>
+        <text x="58" y="93" text-anchor="middle" class="t-b" style="fill:#06211d;font-size:13px;font-weight:800">1</text>
+        <text x="82" y="94" class="t-t2">注册并登录</text>
+        <text x="40" y="136" class="t-s" style="fill:#cfdbe8">打开网站 → 点「注册」</text>
+        <text x="40" y="162" class="t-s" style="fill:#cfdbe8">邮箱 + 密码创建账号</text>
+        <text x="40" y="188" class="t-s" style="fill:#cfdbe8">用这个账号登录</text>
+
+        <line x1="308" y1="132" x2="336" y2="132" stroke="#5c7592" stroke-width="1.6" marker-end="url(#ar2)"/>
+
+        <rect x="340" y="56" width="280" height="152" rx="14" class="s-amber"/>
+        <circle cx="374" cy="88" r="13" fill="#fbbf24"/>
+        <text x="374" y="93" text-anchor="middle" class="t-b" style="fill:#1c1a12;font-size:13px;font-weight:800">2</text>
+        <text x="398" y="94" class="t-t2">找主理人充值</text>
+        <text x="356" y="136" class="t-s" style="fill:#cfdbe8">微信转账给主理人</text>
+        <text x="356" y="162" class="t-s" style="fill:#cfdbe8">按当日汇率折美元余额</text>
+        <text x="356" y="188" class="t-s" style="fill:#cfdbe8">约 ¥7.3 = $1</text>
+
+        <line x1="624" y1="132" x2="652" y2="132" stroke="#5c7592" stroke-width="1.6" marker-end="url(#ar2)"/>
+
+        <rect x="656" y="56" width="280" height="152" rx="14" class="s-box"/>
+        <circle cx="690" cy="88" r="13" fill="#93c5fd"/>
+        <text x="690" y="93" text-anchor="middle" class="t-b" style="fill:#06121d;font-size:13px;font-weight:800">3</text>
+        <text x="714" y="94" class="t-t2">建 Key 并接入</text>
+        <text x="672" y="136" class="t-s" style="fill:#cfdbe8">「API 密钥」页 → 新建</text>
+        <text x="672" y="162" class="t-s" style="fill:#cfdbe8">分组选 openai-default</text>
+        <text x="672" y="188" class="t-s" style="fill:#cfdbe8">明文只显示一次，马上存</text>
+
+        <rect x="24" y="232" width="912" height="56" rx="12" class="s-dark"/>
+        <text x="480" y="266" text-anchor="middle" class="t-s" style="fill:#cfdbe8">三步做完就能用了。顺序别搞反：先注册 → 再充值 → 再建 Key；余额是 0 的时候调用会被拒绝。</text>
+      </svg>
+      <figcaption><span class="tag">这张图说明什么</span>三步：<b>注册登录 → 充值 → 建 Key 并接入</b>。新账号余额是 0，所以「充值」这一步不能跳；充完再到「API 密钥」页建 Key。</figcaption>
+    </figure>
+
+    <h3>第 1 步：打开网站，注册并登录</h3>
+    <ol>
+      <li>浏览器打开上面那个访问地址（<code>https://147-5-116-85.sslip.io</code>）。</li>
+      <li>点「<b>注册</b>」，用<b>邮箱 + 密码</b>创建自己的账号，然后登录。没有邀请链接、没有邀请码，也不会给你发邮件验证——邮箱填对、密码记住就行。</li>
+      <li>登录后你能看到的是：自己的余额、自己的 Key、自己的用量和请求日志。<b>看不到别人的，也没有账号池那一页</b>——不是权限出问题，是本来就这样设计。</li>
+    </ol>
+    <div class="callout">
+      <span class="lab">备选情况</span>
+      如果主理人是直接给你开的号，你会拿到「账号 + 初始密码」，首次登录记得改密码。默认走自助注册，这种情况不常见。
+    </div>
+
+    <h3>第 2 步：找主理人充值（不充值用不了）</h3>
+    <ol>
+      <li>新账号的<b>初始余额是 0</b>，这时候调用会直接提示「余额不足」——这是正常的，先充值。</li>
+      <li>微信转账给主理人（联系方式在上面那张表里），顺便说一句你的<b>注册邮箱</b>和<b>转了多少钱</b>。</li>
+      <li>主理人按<b>当日汇率</b>把人民币折算成美元余额加到你账上（约 <b>¥7.3 = $1</b>），到账后立刻能用。</li>
+      <li>余额、扣费明细都在用户端能看到，<b>用多少扣多少</b>，见第 3 节。</li>
+    </ol>
+
+    <h3>第 3 步：建一张自己的 Key，然后接入</h3>
+    <ol>
+      <li>左侧进「<b>API 密钥</b>」页，点「新建」。</li>
+      <li><b>分组选 <code>openai-default</code></b>（这一步别漏，Key 要绑到这个分组才能用）。</li>
+      <li>建完<b>明文只显示这一次</b>，立刻复制，存到你的密码管理器里（或一个只有你能看的地方）。关掉窗口就再也看不到明文了，只剩前缀和后几位——<b>没存下来 = 只能吊销重建</b>。</li>
+      <li>每人最多 <b>3 张</b>（按设备分：笔记本 / 台式 / 服务器）。建第 4 张会提示已达上限，先吊销一张旧的再建。</li>
+      <li>怀疑泄露了就立刻在同一个页面「吊销」，旧 Key 马上失效，然后重建一张。</li>
+      <li>三条路随便挑一条接进去（见第 4 节），<b>不用都配</b>。</li>
+    </ol>
+  </section>
+
+  <!-- ============ 03 ============ -->
+  <section id="s3" class="card">
+    <h2><span class="num">03</span>余额与计费</h2>
+    <p>一句话：<b>先充值，后使用，按量扣费</b>。不是包月、不是套餐，用多少扣多少。</p>
+
+    <figure>
+      <svg viewBox="0 0 960 258" role="img" aria-label="计费流程：微信转账 → 加美元余额 → 按量扣费 → 余额不足再充值">
+        <defs>
+          <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#5c7592"/></marker>
+          <marker id="ar3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#fbbf24"/></marker>
+        </defs>
+
+        <rect x="24" y="36" width="200" height="96" rx="12" class="s-box"/>
+        <text x="40" y="68" class="t-b">① 微信转账</text>
+        <text x="40" y="96" class="t-s" style="fill:#cfdbe8">转给主理人</text>
+        <text x="40" y="120" class="t-s" style="fill:#cfdbe8">金额你自己定</text>
+
+        <line x1="228" y1="84" x2="248" y2="84" stroke="#5c7592" stroke-width="1.5" marker-end="url(#ar3)"/>
+
+        <rect x="252" y="36" width="200" height="96" rx="12" class="s-box"/>
+        <text x="268" y="68" class="t-b">② 加美元余额</text>
+        <text x="268" y="96" class="t-s" style="fill:#cfdbe8">按当日汇率折算</text>
+        <text x="268" y="120" class="t-s" style="fill:#cfdbe8">约 ¥7.3 = $1</text>
+
+        <line x1="456" y1="84" x2="476" y2="84" stroke="#5c7592" stroke-width="1.5" marker-end="url(#ar3)"/>
+
+        <rect x="480" y="36" width="200" height="96" rx="12" class="s-teal"/>
+        <text x="496" y="68" class="t-b t-teal">③ 按量扣费</text>
+        <text x="496" y="96" class="t-s" style="fill:#cfdbe8">按官方模型价</text>
+        <text x="496" y="120" class="t-s" style="fill:#cfdbe8">按实际 token 扣</text>
+
+        <line x1="684" y1="84" x2="704" y2="84" stroke="#5c7592" stroke-width="1.5" marker-end="url(#ar3)"/>
+
+        <rect x="708" y="36" width="228" height="96" rx="12" class="s-amber"/>
+        <text x="724" y="68" class="t-b t-amber">④ 余额不足</text>
+        <text x="724" y="96" class="t-s" style="fill:#cfdbe8">调用被拒（报错）</text>
+        <text x="724" y="120" class="t-s" style="fill:#cfdbe8">找主理人再充</text>
+
+        <path d="M822 132 V 170 H 124 V 138" fill="none" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="6 5" marker-end="url(#ar3b)"/>
+        <text x="480" y="190" text-anchor="middle" class="t-m" style="fill:#fcd34d">充完继续用（原来那张 Key 不用重建）</text>
+
+        <text x="24" y="234" class="t-m">先充后用：转账 → 加美元余额 → 每次请求从余额里扣 → 扣到不够就报错，再充一轮接着用。</text>
+      </svg>
+      <figcaption><span class="tag">这张图说明什么</span>钱是<b>先充后用</b>的：转账 → 主理人按汇率加美元余额 → 每次请求从余额里扣 → 扣到不够就报错，再充一轮接着用。余额和扣费记录你随时能自己查。</figcaption>
+    </figure>
+
+    <ul>
+      <li><b>初始余额 0</b>：新注册账号一分钱没有，<b>不充值不能调用</b>（会提示余额不足）。</li>
+      <li><b>怎么充值</b>：微信转账给主理人，说一句你的注册邮箱和金额；主理人按<b>当日汇率</b>折算成美元余额加到你账上（约 <b>¥7.3 = $1</b>）。到账后<b>原来那张 Key 直接就能用</b>，不用重建。</li>
+      <li><b>怎么扣费</b>：每次请求按<b>官方模型价</b>从余额里按<b>实际用量（token）</b>扣，用多少扣多少；模型不同、强度不同，单价也不同——强度越高越费。</li>
+      <li><b>在哪看</b>：用户端能看到余额、每一笔的扣费、用量和请求日志（见第 6 节）。</li>
+      <li><b>余额不足</b>：调用会报错提示余额不足，找主理人充值即可；充完不用改任何配置。</li>
+      <li>现在<b>没有在线支付、没有自动充值</b>，都是人工转账 + 主理人后台加余额。</li>
+    </ul>
+  </section>
+
+  <!-- ============ 04 ============ -->
+  <section id="s4" class="card">
+    <h2><span class="num">04</span>三条接入路径</h2>
+
+    <figure>
+      <svg viewBox="0 0 960 310" role="img" aria-label="三条路径：Codex CLI、自己的脚本、聊天客户端，都指向同一个地址">
+        <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#5c7592"/></marker></defs>
+        <rect x="24" y="40" width="250" height="70" rx="12" class="s-box"/>
+        <text x="40" y="68" class="t-b">路径一 · Codex CLI</text>
+        <text x="40" y="92" class="t-m">改 ~/.codex/config.toml</text>
+
+        <rect x="24" y="130" width="250" height="70" rx="12" class="s-box"/>
+        <text x="40" y="158" class="t-b">路径二 · 自己的脚本</text>
+        <text x="40" y="182" class="t-m">用 OpenAI SDK，地址填 /v1</text>
+
+        <rect x="24" y="220" width="250" height="70" rx="12" class="s-box"/>
+        <text x="40" y="248" class="t-b">路径三 · 聊天客户端</text>
+        <text x="40" y="272" class="t-m">Cherry Studio / LobeChat 等</text>
+
+        <path d="M276 75 C 340 75, 382 150, 424 150" fill="none" stroke="#5c7592" stroke-width="1.5" marker-end="url(#ar4)"/>
+        <line x1="276" y1="165" x2="424" y2="165" stroke="#5c7592" stroke-width="1.5" marker-end="url(#ar4)"/>
+        <path d="M276 255 C 340 255, 382 182, 424 182" fill="none" stroke="#5c7592" stroke-width="1.5" marker-end="url(#ar4)"/>
+
+        <rect x="430" y="110" width="232" height="112" rx="14" class="s-teal"/>
+        <text x="546" y="144" text-anchor="middle" class="t-t2 t-teal">同一个地址</text>
+        <text x="546" y="172" text-anchor="middle" class="t-m">https://你的地址</text>
+        <text x="546" y="198" text-anchor="middle" class="t-s" style="fill:#cfdbe8">一个地址接住所有请求</text>
+
+        <line x1="666" y1="166" x2="712" y2="166" stroke="#5c7592" stroke-width="1.5" marker-end="url(#ar4)"/>
+
+        <rect x="716" y="110" width="220" height="112" rx="14" class="s-dark"/>
+        <text x="732" y="144" class="t-t2">主理人的账号池</text>
+        <text x="732" y="172" class="t-s" style="fill:#cfdbe8">3 个 ChatGPT 账号</text>
+        <text x="732" y="198" class="t-s" style="fill:#cfdbe8">挑号换号你不用管</text>
+      </svg>
+      <figcaption><span class="tag">这张图说明什么</span>起点都是你自己的 Key，终点都是<b>同一个地址、同一个账号池</b>。挑你顺手的那条就行。</figcaption>
+    </figure>
+
+    <h3>4.1 路径一：Codex CLI（在终端里写代码）</h3>
+    <p>改你的 <code>~/.codex/config.toml</code>（没有就新建）：</p>
+<pre><code><span class="c"># ~/.codex/config.toml</span>
+model = "gpt-5.5"                  <span class="c"># 以「模型广场」为准，别照抄</span>
+model_provider = "sub2api"
+model_reasoning_effort = "medium"  <span class="c"># low / medium / high / xhigh</span>
+
+[model_providers.sub2api]
+name = "sub2api"
+base_url = "https://&lt;你的地址&gt;/backend-api/codex"
+wire_api = "responses"
+env_key = "SUB2API_KEY"</code></pre>
+    <p>把 Key 放进环境变量，然后直接跑 <code>codex</code>：</p>
+<pre><code>export SUB2API_KEY="你的Key"   <span class="c"># 想长期生效就写进 ~/.zshrc 或 ~/.bashrc</span>
+codex</code></pre>
+    <ul>
+      <li><code>env_key = "SUB2API_KEY"</code> 的意思是「去环境变量 <code>SUB2API_KEY</code> 里找 Key」，所以变量名要和这里写的一模一样。</li>
+      <li>想换强度，只改 <code>model_reasoning_effort</code> 这一行，重开 <code>codex</code> 即可。</li>
+    </ul>
+
+    <h3>4.2 路径二：自己的脚本 / OpenAI SDK</h3>
+    <p>把 <code>base_url</code> 指到这个地址，<code>api_key</code> 填自己的 Key，其它照旧：</p>
+<pre><code>from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://&lt;你的地址&gt;/v1",
+    api_key="你的Key",
+)
+
+resp = client.responses.create(
+    model="gpt-5.5",               <span class="c"># 以「模型广场」为准</span>
+    input="用一句话解释什么是幂等",
+    reasoning={"effort": "high"},  <span class="c"># low / medium / high / xhigh</span>
+)
+print(resp.output_text)</code></pre>
+    <ul>
+      <li>用的是 OpenAI 的 SDK 和接口形状，<code>pip install openai</code> 之后基本不用改原来的代码，换 <code>base_url</code> + <code>api_key</code> 就行。</li>
+      <li>老的 <code>client.chat.completions.create(...)</code> 也能用（走 <code>/v1/chat/completions</code>）。</li>
+    </ul>
+
+    <h3>4.3 路径三：聊天客户端（Cherry Studio / LobeChat / Open WebUI 等）</h3>
+    <ol>
+      <li>新增一个提供商，类型选「<b>OpenAI 兼容</b>」。</li>
+      <li>API 地址填 <code>https://&lt;你的地址&gt;/v1</code>（<b>要带 <code>/v1</code></b>，不要只填域名）。</li>
+      <li>API Key 填你自己的那张。</li>
+      <li>点「拉取 / 获取模型列表」，从列表里选一个模型（拉不到就以「模型广场」里列的为准）。</li>
+      <li>强度：用<b>默认档</b>就行。你的客户端如果支持 <code>reasoning_effort</code> 这个参数，可以直接设 <code>low / medium / high / xhigh</code>。</li>
+    </ol>
+    <div class="callout">
+      <span class="lab">别以为是坏了</span>
+      聊天客户端里没有「强度」这个开关是正常的——大多数客户端只能选模型名，那就用默认档。真想细调强度，用 Codex CLI 或自己的脚本。
+    </div>
+  </section>
+
+  <!-- ============ 05 ============ -->
+  <section id="s5" class="card">
+    <h2><span class="num">05</span>模型强度是什么</h2>
+    <p>同一个模型，<b>「愿意想多久再回答」</b>的那个旋钮。调高：想得更久、答得更细，但也更慢、<b>更费钱</b>；调低：秒回、省余额，复杂问题容易答得浅。</p>
+
+    <figure>
+      <svg viewBox="0 0 960 254" role="img" aria-label="四档强度示意：low、medium、high、xhigh，越往右越慢越费">
+        <text x="62" y="44" class="t-m" style="fill:#5f7389">思考深度</text>
+        <polygon points="60,150 900,150 900,54" fill="rgba(45,212,191,.13)"/>
+        <polyline points="60,150 900,54" fill="none" stroke="#2dd4bf" stroke-width="1.6"/>
+        <line x1="60" y1="150" x2="900" y2="150" stroke="#243349" stroke-width="1.6"/>
+
+        <line x1="150" y1="150" x2="150" y2="162" stroke="#5c7592" stroke-width="1.4"/>
+        <line x1="370" y1="150" x2="370" y2="162" stroke="#5c7592" stroke-width="1.4"/>
+        <line x1="590" y1="150" x2="590" y2="162" stroke="#5c7592" stroke-width="1.4"/>
+        <line x1="830" y1="150" x2="830" y2="162" stroke="#5c7592" stroke-width="1.4"/>
+
+        <circle cx="150" cy="140" r="5" fill="#2dd4bf"/>
+        <circle cx="370" cy="115" r="5" fill="#2dd4bf"/>
+        <circle cx="590" cy="89" r="5" fill="#2dd4bf"/>
+        <circle cx="830" cy="62" r="5" fill="#2dd4bf"/>
+
+        <rect x="338" y="78" width="64" height="22" rx="11" class="s-amber"/>
+        <text x="370" y="93" text-anchor="middle" class="t-m" style="fill:#fcd34d">默认</text>
+
+        <text x="150" y="188" text-anchor="middle" class="t-b">low</text>
+        <text x="370" y="188" text-anchor="middle" class="t-b">medium</text>
+        <text x="590" y="188" text-anchor="middle" class="t-b">high</text>
+        <text x="830" y="188" text-anchor="middle" class="t-b">xhigh</text>
+
+        <text x="150" y="210" text-anchor="middle" class="t-m">低 · 日常问答</text>
+        <text x="370" y="210" text-anchor="middle" class="t-m" style="fill:#fcd34d">中 · 默认档</text>
+        <text x="590" y="210" text-anchor="middle" class="t-m">高 · 写代码 / 难题</text>
+        <text x="830" y="210" text-anchor="middle" class="t-m">超高 · 最难的问题</text>
+
+        <line x1="60" y1="222" x2="900" y2="222" stroke="#1b2738" stroke-width="1"/>
+        <text x="60" y="242" class="t-s t-teal">← 快、省余额</text>
+        <text x="900" y="242" text-anchor="end" class="t-s t-amber">想得更久、答得更细，也更慢、更费 →</text>
+      </svg>
+      <figcaption><span class="tag">这张图说明什么</span>从左往右，想得越久、答得越细，也越慢、越费余额。<b>不写强度 = 默认档 medium</b>。</figcaption>
+    </figure>
+
+    <div class="tw">
+      <table class="lv">
+        <thead><tr><th>档位</th><th>适合什么</th><th>速度</th><th>花费（余额消耗）</th></tr></thead>
+        <tbody>
+          <tr><td>low</td><td>翻译、改写、查个语法、简单问答</td><td>最快</td><td>最省</td></tr>
+          <tr><td>medium</td><td><b>默认档</b>。日常问答、大多数写代码场景</td><td>快</td><td>中等</td></tr>
+          <tr><td>high</td><td>写代码、调 bug、要推理的活</td><td>慢一些</td><td>较费</td></tr>
+          <tr><td>xhigh</td><td>最难的题：架构设计、复杂推理、长链条排查</td><td>最慢</td><td>最费</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>另外还有 <code>minimal</code>（比 <code>low</code> 还省，只适合极简单的事）和 <code>max</code>（比 <code>xhigh</code> 还狠，留给最难的推理）可选；日常不用管它们。</p>
+    <ul>
+      <li><b>Codex CLI</b>：改 <code>config.toml</code> 里的 <code>model_reasoning_effort</code>。</li>
+      <li><b>自己的脚本 / SDK</b>：请求里传 <code>reasoning={"effort": "high"}</code>。</li>
+      <li><b>聊天客户端</b>：客户端支持 <code>reasoning_effort</code> 就设，不支持就用默认档。</li>
+    </ul>
+  </section>
+
+  <!-- ============ 06 ============ -->
+  <section id="s6" class="card">
+    <h2><span class="num">06</span>看自己的余额与用量</h2>
+    <p>登录之后，你自己就能看账，不用问主理人：</p>
+    <ul>
+      <li><b>余额</b>：还剩多少钱、每次充值加了多少、每一笔扣了多少。</li>
+      <li><b>用量</b>：你的请求数、Token 数、成功率、平均耗时，按天看。</li>
+      <li><b>请求日志</b>：每一笔的时间、用的哪个模型、几 Token、成没成、花了多久、扣了多少。</li>
+    </ul>
+    <p>两句实话：</p>
+    <ul>
+      <li>日志<b>只记元数据</b>（时间 / 模型 / Token / 成败 / 耗时 / 费用），<b>不存你问了什么、AI 答了什么</b>。所以别指望在这里翻聊天记录，我们也不留。</li>
+      <li>你<b>只能看到自己的</b>。别人的 Key、余额、用量、日志你都看不到；账号池也不对成员开放——这些都在主理人那边。</li>
+    </ul>
+  </section>
+
+  <!-- ============ 07 ============ -->
+  <section id="s7" class="card">
+    <h2><span class="num">07</span>规则与边界</h2>
+    <p>说清楚，免得踩坑：</p>
+    <ul>
+      <li><b>先充值，后使用</b>。余额是 0 或者不够的时候，调用会被拒（提示余额不足），找主理人充值就行。</li>
+      <li><b>按量计费，用多少扣多少</b>。不是包月、不是不限量：强度越高、模型越大、问得越长，扣得越多。</li>
+      <li><b>一人用自己的 Key，别外传</b>。别贴群里、别截图发朋友圈、别提交到 Git 仓库——Key 泄露别人花的也是你的余额。</li>
+      <li><b>每人最多 3 张 Key</b>，建的时候分组选 <code>openai-default</code>。泄露了、换设备了：吊销旧的，建新的。</li>
+      <li><b>只限小圈子自用</b>，别商用、别转卖、别拿去跑公开服务或对外提供接口。</li>
+      <li><b>上游是 ChatGPT 的订阅账号</b>，不是官方按量计费的 API。可能被限流，极端情况下也可能被风控封号——这是这套东西的固有风险，不是谁操作错了。</li>
+      <li><b>遇到限流别慌</b>：某个账号被限流或用满了，系统会<b>自动换一个账号重试</b>，你一般<b>无感</b>（最多是这一句慢一点）。真的连续报 429，再找主理人。</li>
+      <li><b>不限制你每分钟用多少次</b>（只按余额扣）。但主理人可以给某个人设「每分钟最多几次」「同时最多几个请求」的上限——如果突然被限，先问一句是不是给你设了上限。</li>
+      <li><b>别拿脚本狂刷</b>：池子是大家共用的，刷狠了别人会变慢，烧的也是你自己的余额。</li>
+    </ul>
+  </section>
+
+  <!-- ============ 08 ============ -->
+  <section id="s8" class="card">
+    <h2><span class="num">08</span>常见问题</h2>
+
+    <div class="qa">
+      <p class="q"><em>Q</em>提示「余额不足」怎么办？</p>
+      <p class="a">说明余额是 0 或者不够了。微信转账给主理人充值，到账后同一张 Key 立刻能用，不用重建、不用改配置。</p>
+    </div>
+    <div class="qa">
+      <p class="q"><em>Q</em>怎么充值？汇率怎么算？</p>
+      <p class="a">微信转账给主理人（联系方式在最上面那张表里），告诉他你的<b>注册邮箱</b>和<b>转了多少钱</b>；主理人按<b>当日汇率</b>折算成美元余额加到你账上，大约 <b>¥7.3 = $1</b>。目前没有在线支付和自动充值，都是人工加余额。</p>
+    </div>
+    <div class="qa">
+      <p class="q"><em>Q</em>报 401 或 403 怎么办？</p>
+      <p class="a">基本都是 Key 的问题：① Key 抄错了或多了空格；② 这张 Key 已经被吊销；③ 请求没带认证头；④ Key 没绑到 <code>openai-default</code> 分组。自己写脚本的话，确认带了 <code>Authorization: Bearer 你的Key</code>；用 Codex CLI 的话，确认 <code>echo $SUB2API_KEY</code> 有值，并且和 <code>config.toml</code> 里 <code>env_key</code> 的名字一致。都排除了就找主理人看一眼。</p>
+    </div>
+    <div class="qa">
+      <p class="q"><em>Q</em>报 429？</p>
+      <p class="a">上游限流了。等几秒重试一次；系统本来就会自动换号重试，一般不会打扰到你。如果连着几分钟都是 429，说明池子这会儿很紧，找主理人。</p>
+    </div>
+    <div class="qa">
+      <p class="q"><em>Q</em>报「模型不存在」，或者聊天客户端拉不到模型列表？</p>
+      <p class="a">模型名以<b>「模型广场」</b>（登录后能看到）为准，或者 <code>GET https://&lt;你的地址&gt;/v1/models</code> 看一眼，别凭记忆写别的名字。拉不到列表九成是地址不对：要填 <code>https://&lt;你的地址&gt;/v1</code>，<b>带 <code>/v1</code></b>；有的客户端不接受结尾多一个 <code>/</code>，去掉再试。</p>
+    </div>
+    <div class="qa">
+      <p class="q"><em>Q</em>想让它更聪明一点 / 更快一点？</p>
+      <p class="a">调强度。Codex CLI 改 <code>model_reasoning_effort</code>，脚本传 <code>reasoning={"effort": "high"}</code>，聊天客户端支持 <code>reasoning_effort</code> 就设。想快、想省钱就往下调（<code>low</code>），想聪明就往上调（<code>high</code> / <code>xhigh</code>，也更费余额）。</p>
+    </div>
+    <div class="qa">
+      <p class="q"><em>Q</em>Key 的明文我没存下来 / Key 丢了，怎么办？</p>
+      <p class="a">看不到明文了，只能吊销重建。去「API 密钥」页把旧的吊销，新建一张（分组还是 <code>openai-default</code>），这次记得马上存好。旧 Key 吊销后立刻失效，不用担心中间被用。</p>
+    </div>
+    <div class="qa">
+      <p class="q"><em>Q</em>密码忘了？</p>
+      <p class="a">找主理人重置。重置后你会拿到一个新的密码，登录后记得改成只有你知道的。</p>
+    </div>
+    <div class="qa">
+      <p class="q"><em>Q</em>完全连不上？</p>
+      <p class="a">先用浏览器打开 <code>https://147-5-116-85.sslip.io</code>，能看到登录页就说明地址没写错、服务是活的；打不开就是服务那边的事，直接找主理人。找人时把<b>报错原文</b>发过去（记得把 Key 遮掉）。</p>
+    </div>
+  </section>
+
+  <!-- ============ 09 ============ -->
+  <section id="s9" class="card">
+    <h2><span class="num">09</span>术语小抄</h2>
+    <div class="tw">
+      <table class="tip">
+        <thead><tr><th>词</th><th>一句大白话</th></tr></thead>
+        <tbody>
+          <tr><td><b>API Key</b></td><td>一张门禁卡。程序拿着它，才能用这个服务。就是你在「API 密钥」页建的那个 <code>sk-</code> 开头的字符串。</td></tr>
+          <tr><td><b>余额</b></td><td>你账户里还剩多少钱（美元）。先充值进来，每次请求按实际用量从里面扣，扣到不够就不能用了。</td></tr>
+          <tr><td><b>Token</b></td><td>模型读写文字的计量单位，大约 1 个汉字 ≈ 1～2 个 Token。<b>扣费就是按 Token 算的</b>。</td></tr>
+          <tr><td><b>分组 / openai-default</b></td><td>建 Key 时要选的那个「通道」。选它才能用这套模型；忘了选，Key 会不好使。</td></tr>
+          <tr><td><b>Codex CLI</b></td><td>OpenAI 官方的命令行编程助手，在终端里跟 AI 结对写代码。</td></tr>
+          <tr><td><b>模型强度</b></td><td>同一个模型「愿意想多久再回答」的旋钮：<code>low / medium / high / xhigh</code>，越高越聪明也越慢越费钱。</td></tr>
+          <tr><td><b>限流 / 429</b></td><td>上游说「你太快了，歇会儿」。等几秒重试；系统也会自动换账号重试。</td></tr>
+          <tr><td><b>base_url</b></td><td>「地址」在代码里的写法。指到我们的访问地址，后面带上 <code>/v1</code> 或 <code>/backend-api/codex</code>。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="foot"><b>有问题就找主理人</b>（微信在最上面那张表里）。报错截图记得把 Key 遮掉——<b>别把 Key 截图外传</b>，也别贴到群里。</p>
+
+</div>
+
+</body>
+</html>

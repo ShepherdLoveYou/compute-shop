@@ -1,0 +1,555 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------ */
+/* Theme contract                                                      */
+/* ------------------------------------------------------------------ */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  --c-canvas: #f1f3f2;
+  --c-canvas-deep: #e7ebe9;
+  --c-surface: #ffffff;
+  --c-surface-2: #fafbfa;
+  --c-ink: #0b1213;
+  --c-ink-2: #45565a;
+  --c-ink-3: #5f7174;
+  --c-line: #dce2e0;
+  --c-line-strong: #c4cdca;
+  --c-brand: #0e8c7f;
+  --c-brand-ink: #0a6f65;
+  --c-brand-bright: #14b8a6;
+  --c-brand-wash: #e4f4f0;
+  --c-signal: #a96a12;
+  --c-signal-wash: #f7ebd8;
+  --c-shadow: 12 20 21;
+  --c-shadow-a: 0.07;
+}
+
+[data-theme='dark'] {
+  --c-canvas: #070c0d;
+  --c-canvas-deep: #0a1112;
+  --c-surface: #0d1517;
+  --c-surface-2: #101a1c;
+  --c-ink: #e9efed;
+  --c-ink-2: #a9b8b6;
+  --c-ink-3: #7c8e90;
+  --c-line: #1b2729;
+  --c-line-strong: #27383b;
+  --c-brand: #2dd4bf;
+  --c-brand-ink: #5fe3d1;
+  --c-brand-bright: #2dd4bf;
+  --c-brand-wash: #0c2a28;
+  --c-signal: #e5a63f;
+  --c-signal-wash: #2a2113;
+  --c-shadow: 0 0 0;
+  --c-shadow-a: 0.5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Fonts                                                               */
+/* ------------------------------------------------------------------ */
+
+/* Noto Sans SC (SIL OFL 1.1) cut down to the CJK glyphs this page actually
+   sets — see scripts/subset-font.py. Latin is left to Archivo, so the face is
+   only ever reached for Chinese and Japanese. The subset keeps the display
+   tier identical on Windows, macOS, iOS and Android instead of letting each
+   platform's own CJK face decide what the largest type looks like. */
+@font-face {
+  font-family: 'Sheet Display SC';
+  src: url('/fonts/noto-sans-sc-display-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+3000-303f, U+3040-30ff, U+3400-4dbf, U+4e00-9fff, U+f900-faff,
+    U+ff00-ffef;
+}
+
+@theme inline {
+  --color-canvas: var(--c-canvas);
+  --color-canvas-deep: var(--c-canvas-deep);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-ink-3: var(--c-ink-3);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-brand: var(--c-brand);
+  --color-brand-ink: var(--c-brand-ink);
+  --color-brand-bright: var(--c-brand-bright);
+  --color-brand-wash: var(--c-brand-wash);
+  --color-signal: var(--c-signal);
+  --color-signal-wash: var(--c-signal-wash);
+
+  --font-sans:
+    'Archivo Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Display tier only. Latin first so headings keep the Archivo voice; the
+     subset above catches CJK, and the system faces remain as a last resort. */
+  --font-heading:
+    'Archivo Variable', 'Sheet Display SC', ui-sans-serif, system-ui, 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --text-display: clamp(2.45rem, 5.1vw, 4.35rem);
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.035em;
+  --text-title: clamp(1.7rem, 2.7vw, 2.45rem);
+  --text-title--line-height: 1.08;
+  --text-title--letter-spacing: -0.025em;
+
+  --container-sheet: 74rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+  * {
+    border-color: var(--c-line);
+  }
+
+  html {
+    height: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100%;
+    margin: 0;
+    background-color: var(--c-canvas);
+    color: var(--c-ink);
+    font-family: var(--font-sans);
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'ss01' 1;
+  }
+
+  ::selection {
+    background-color: var(--c-brand);
+    color: var(--c-canvas);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--c-brand);
+    outline-offset: 2px;
+  }
+
+  /* Some browsers paint a default ring on :focus too, which reads as a stray
+     blue box on elements focused by script. Keep it only for :focus-visible. */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+    font-weight: 600;
+  }
+
+  /* The display face carries the largest type only. Card titles and nav labels
+     stay on the body stack: those sizes never show the difference, and the
+     subset must not be asked to cover dynamic text such as the site name. */
+  h1,
+  h2 {
+    font-family: var(--font-heading);
+  }
+
+  /* Theme the browser's own surfaces too: scrollbar and caret belong to the
+     palette as much as any element drawn here. */
+  html {
+    scrollbar-color: var(--c-line-strong) transparent;
+    caret-color: var(--c-brand);
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
+  }
+
+  svg {
+    display: block;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Utilities                                                           */
+/* ------------------------------------------------------------------ */
+
+/* Technical drafting paper: a dot lattice that reads as engineering grid
+   rather than a decorative gradient wash. */
+@utility paper-grid {
+  background-image: radial-gradient(circle at 1px 1px, var(--c-line-strong) 1px, transparent 0);
+  background-size: 22px 22px;
+  background-position: -1px -1px;
+}
+
+@utility hairline-t {
+  border-top: 1px solid var(--c-line);
+}
+
+@utility hairline-b {
+  border-bottom: 1px solid var(--c-line);
+}
+
+/* A 1px rule that fades out — used to separate bands without hard stops. */
+@utility rule-fade {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--c-line-strong) 12%, var(--c-line-strong) 88%, transparent);
+}
+
+@utility text-mono-label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  color: var(--c-ink-3);
+}
+
+/* The only elevation on the page, and only for a floating popover. */
+@utility shadow-lift {
+  box-shadow: 0 12px 28px -14px rgb(var(--c-shadow) / var(--c-shadow-a));
+}
+
+@utility link-underline {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--c-line-strong);
+  transition: text-decoration-color 160ms ease;
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes packet-run {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+
+/* The signal that travels along a wire in the routing schematic. */
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+/* A wire drawing itself. Paths carry pathLength="100", so the dash maths is the
+   same whatever the real arc length of the curve is. */
+@keyframes wire-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@utility wire-draw {
+  stroke-dasharray: 100;
+  animation: wire-draw 640ms cubic-bezier(0.62, 0, 0.36, 1) both;
+}
+
+/* Held back until the wire beneath it has finished drawing, so the travelling
+   signal never appears on a line that is still being drawn. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@utility fade-in-late {
+  animation: fade-in 420ms ease-out both;
+}
+
+/* Crop marks settling into the corners of the schematic panel. */
+@keyframes bracket-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility bracket-in {
+  animation: bracket-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The core is the only thing on the page that keeps moving once the diagram has
+   assembled: a dashed ring turning slowly, and a ring that breathes outward like
+   a radar sweep. Both are anchored to the core centre in user units. */
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@utility spin-slow {
+  transform-box: view-box;
+  animation: spin-slow 34s linear infinite;
+}
+
+@keyframes core-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+  72%,
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@utility core-pulse {
+  transform-box: view-box;
+  animation: core-pulse 3.8s cubic-bezier(0.3, 0, 0.4, 1) infinite;
+}
+
+/* One instrument sweep across the panel after the diagram has assembled. */
+@keyframes scan-sweep {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.5;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(var(--scan-travel, 100%));
+    opacity: 0;
+  }
+}
+
+@utility scan-sweep {
+  animation: scan-sweep 1.5s cubic-bezier(0.4, 0, 0.3, 1) 900ms both;
+}
+
+/* A rule that draws itself from the left. Used by the spec band. */
+@keyframes rule-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@utility rule-draw {
+  transform-origin: left center;
+  animation: rule-draw 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The paper lattice drifting one cell, so the sheet reads as live rather than
+   printed. Twenty-two seconds for a single 22px cell: no visible seam, no
+   perceived movement, only an absence of stillness. */
+@keyframes lattice-drift {
+  to {
+    background-position: 22px 22px;
+  }
+}
+
+@utility lattice-drift {
+  animation: lattice-drift 26s linear infinite;
+}
+
+/* The single orchestrated entrance. Only the hero uses it. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility rise {
+  animation: rise 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Scroll entrance. Deliberately opt-in and JS-gated: `html.reveal-on` is only
+   added once the observer is running, so a browser that never executes the
+   script shows the page normally instead of a field of invisible sections. */
+@utility reveal {
+  html.reveal-on & {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+
+  html.reveal-on &.is-in {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Answer text settles after the disclosure opens. <details> cannot animate its
+   own height without script, so the body fades rather than the row expanding. */
+@keyframes faq-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+details[open] .faq-body {
+  animation: faq-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The price overlay arrives as a surface, not a dialog card: it covers the
+   viewport and rises 8px. No scale, no backdrop blur — those read as a web-app
+   modal, and this page has no modal vocabulary anywhere else. */
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility overlay-in {
+  animation: overlay-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility wire-flow {
+  stroke-dasharray: 3 13;
+  animation: dash-flow 1.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .wire-flow,
+  .wire-draw,
+  .fade-in-late,
+  .bracket-in,
+  .rule-draw,
+  .overlay-in,
+  .lattice-drift,
+  .spin-slow,
+  .core-pulse {
+    animation: none !important;
+    opacity: 1 !important;
+    stroke-dasharray: none !important;
+    transform: none !important;
+  }
+
+  /* The sweep is pure ornament: with motion off it simply never happens. */
+  .scan-sweep {
+    display: none !important;
+  }
+
+  /* Reveal must never leave content hidden: drop the start state entirely. */
+  html.reveal-on .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* CJK display correction                                              */
+/* ------------------------------------------------------------------ */
+
+/* The display metrics are cut for Archivo: -0.035em tracking and a 0.98
+   line-height that flatter Latin capitals. CJK glyphs fill their em box, so
+   the same numbers crowd the lines and let them collide. Relax both, and only
+   for the two languages that need it. Deliberately outside a layer so these
+   win over the text-display utility they are correcting. */
+:lang(zh) h1,
+:lang(ja) h1 {
+  letter-spacing: -0.01em;
+  line-height: 1.14;
+}
+
+:lang(zh) h2,
+:lang(ja) h2 {
+  letter-spacing: -0.006em;
+  line-height: 1.3;
+}
