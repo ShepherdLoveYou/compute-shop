@@ -1,0 +1,23 @@
+[Unit]
+Description=Codex Egress Normalization Proxy
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/codex-egress-shim/codex-egress-shim -config /opt/codex-egress-shim/config.json -prompts /opt/codex-egress-shim/prompts-cache.json
+Restart=on-failure
+RestartSec=3
+User=root
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/codex-egress-shim
+MemoryMax=256M
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
